@@ -18,6 +18,7 @@ export interface Member {
   joinDate: string;
   birthYear?: number;
   note?: string;
+  isManual?: boolean;
 }
 
 export type QuarterCode = 'Q1' | 'Q2' | 'Q3' | 'Q4';

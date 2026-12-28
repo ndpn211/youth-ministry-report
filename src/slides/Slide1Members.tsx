@@ -9,6 +9,7 @@ import {
   Form,
   Grid,
   Input,
+  InputNumber,
   Modal,
   Popconfirm,
   Row,
@@ -158,18 +159,31 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
     setModalOpen(true);
   };
 
+  const isManualMember = (m: Member) => Boolean(m.isManual || m.id.startsWith('mem-'));
+
   const handleSave = async () => {
     const values = await form.validateFields();
     if (editingMember) {
-      onChange(
-        members.map((m) =>
-          m.id === editingMember.id ? { ...editingMember, category: values.category } : m,
-        ),
-      );
+      if (isManualMember(editingMember)) {
+        onChange(
+          members.map((m) =>
+            m.id === editingMember.id ? { ...editingMember, ...values, isManual: true } : m,
+          ),
+        );
+      } else {
+        onChange(
+          members.map((m) =>
+            m.id === editingMember.id ? { ...editingMember, category: values.category } : m,
+          ),
+        );
+      }
     } else {
       const newMember: Member = {
         id: createId('mem'),
+        isManual: true,
         ...values,
+        phone: values.phone || '',
+        schoolOrJob: values.schoolOrJob || values.category,
       };
       onChange([newMember, ...members]);
     }
@@ -177,6 +191,8 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
   };
 
   const handleDelete = (id: string) => {
+    const target = members.find((m) => m.id === id);
+    if (!target || !isManualMember(target)) return;
     onChange(members.filter((m) => m.id !== id));
   };
 
@@ -202,8 +218,16 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
             {name.split(' ').slice(-1)[0]?.[0] || 'T'}
           </Avatar>
           <div>
-            <div style={{ fontWeight: 600 }}>{name}</div>
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <Space size={6} wrap>
+              <span style={{ fontWeight: 600 }}>{name}</span>
+              <Tag
+                color={isManualMember(record) ? 'gold' : 'blue'}
+                style={{ borderRadius: 999, fontSize: 10.5, lineHeight: '16px', margin: 0 }}
+              >
+                {isManualMember(record) ? 'Thủ công' : 'Điểm danh'}
+              </Tag>
+            </Space>
+            <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
               {record.schoolOrJob}
             </Text>
           </div>
@@ -305,20 +329,22 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                   onClick={() => openEditModal(record)}
                   aria-label="Chỉnh sửa"
                 />
-                <Popconfirm
-                  title="Xóa thành viên này?"
-                  okText="Xóa"
-                  cancelText="Hủy"
-                  onConfirm={() => handleDelete(record.id)}
-                >
-                  <Button
-                    type="text"
-                    size="small"
-                    danger
-                    icon={<Trash2 size={14} />}
-                    aria-label="Xóa"
-                  />
-                </Popconfirm>
+                {isManualMember(record) && (
+                  <Popconfirm
+                    title="Xóa thành viên thủ công này?"
+                    okText="Xóa"
+                    cancelText="Hủy"
+                    onConfirm={() => handleDelete(record.id)}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<Trash2 size={14} />}
+                      aria-label="Xóa"
+                    />
+                  </Popconfirm>
+                )}
               </Space>
             ),
           },
@@ -481,7 +507,15 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                         {member.fullName.split(' ').slice(-1)[0]?.[0] || 'T'}
                       </Avatar>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 15 }}>{member.fullName}</div>
+                        <Space size={6} wrap>
+                          <span style={{ fontWeight: 700, fontSize: 15 }}>{member.fullName}</span>
+                          <Tag
+                            color={isManualMember(member) ? 'gold' : 'blue'}
+                            style={{ borderRadius: 999, fontSize: 10.5, lineHeight: '16px', margin: 0 }}
+                          >
+                            {isManualMember(member) ? 'Thủ công' : 'Điểm danh'}
+                          </Tag>
+                        </Space>
                         <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
                           {member.schoolOrJob}
                         </Text>
@@ -528,14 +562,16 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                           icon={<Edit2 size={14} />}
                           onClick={() => openEditModal(member)}
                         />
-                        <Popconfirm
-                          title="Xóa thành viên này?"
-                          okText="Xóa"
-                          cancelText="Hủy"
-                          onConfirm={() => handleDelete(member.id)}
-                        >
-                          <Button size="small" type="text" danger icon={<Trash2 size={14} />} />
-                        </Popconfirm>
+                        {isManualMember(member) && (
+                          <Popconfirm
+                            title="Xóa thành viên thủ công này?"
+                            okText="Xóa"
+                            cancelText="Hủy"
+                            onConfirm={() => handleDelete(member.id)}
+                          >
+                            <Button size="small" type="text" danger icon={<Trash2 size={14} />} />
+                          </Popconfirm>
+                        )}
                       </Space>
                     )}
                   </div>
@@ -561,9 +597,11 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       {/* Add / Edit Member Modal */}
       <Modal
         title={
-          editingMember
-            ? 'Phân loại danh sách thành viên'
-            : 'Thêm thành viên mới'
+          !editingMember
+            ? 'Thêm thành viên mới (Thủ công)'
+            : isManualMember(editingMember)
+            ? 'Chỉnh sửa thành viên thủ công'
+            : 'Phân loại danh sách thành viên'
         }
         open={modalOpen}
         onOk={handleSave}
@@ -572,7 +610,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         cancelText="Hủy"
         destroyOnHidden
       >
-        {editingMember && (
+        {editingMember && !isManualMember(editingMember) && (
           <div
             style={{
               marginTop: 10,
@@ -583,28 +621,33 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 15.5, marginBottom: 6 }}>
-              {editingMember.fullName}
-            </div>
-            <Space wrap size={[12, 4]} style={{ fontSize: 12.5 }}>
-              <Text type="secondary">
-                Tổ: <Text strong>{editingMember.group}</Text>
-              </Text>
-              <Text type="secondary">
-                Vai trò: <Text strong>{editingMember.role}</Text>
-              </Text>
-              <Text type="secondary">
-                Trạng thái: <Text strong>{editingMember.status}</Text>
-              </Text>
-              <Text type="secondary">
-                SĐT: <Text strong>{editingMember.phone || 'Chưa có'}</Text>
-              </Text>
-              {editingMember.birthYear && (
-                <Text type="secondary">
-                  Năm sinh: <Text strong>{editingMember.birthYear}</Text>
-                </Text>
-              )}
+            <Space size={8} style={{ marginBottom: 6 }}>
+              <span style={{ fontWeight: 700, fontSize: 15.5 }}>{editingMember.fullName}</span>
+              <Tag color="blue" style={{ borderRadius: 999, margin: 0, fontSize: 11 }}>
+                Từ App Điểm danh
+              </Tag>
             </Space>
+            <div>
+              <Space wrap size={[12, 4]} style={{ fontSize: 12.5 }}>
+                <Text type="secondary">
+                  Tổ: <Text strong>{editingMember.group}</Text>
+                </Text>
+                <Text type="secondary">
+                  Vai trò: <Text strong>{editingMember.role}</Text>
+                </Text>
+                <Text type="secondary">
+                  Trạng thái: <Text strong>{editingMember.status}</Text>
+                </Text>
+                <Text type="secondary">
+                  SĐT: <Text strong>{editingMember.phone || 'Chưa có'}</Text>
+                </Text>
+                {editingMember.birthYear && (
+                  <Text type="secondary">
+                    Năm sinh: <Text strong>{editingMember.birthYear}</Text>
+                  </Text>
+                )}
+              </Space>
+            </div>
             {editingMember.note && (
               <div style={{ marginTop: 6, fontSize: 12 }}>
                 <Text type="secondary">Ghi chú (Điểm danh): {editingMember.note}</Text>
@@ -613,7 +656,11 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
           </div>
         )}
 
-        <Form form={form} layout="vertical" style={{ marginTop: editingMember ? 4 : 12 }}>
+        <Form
+          form={form}
+          layout="vertical"
+          style={{ marginTop: editingMember && !isManualMember(editingMember) ? 4 : 12 }}
+        >
           <Form.Item
             name="category"
             label="Phân loại danh sách (lưu riêng trên Báo cáo)"
@@ -622,7 +669,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
             <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
           </Form.Item>
 
-          {!editingMember && (
+          {(!editingMember || isManualMember(editingMember)) && (
             <>
               <Row gutter={12}>
                 <Col span={14}>
@@ -641,14 +688,24 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                 </Col>
               </Row>
               <Row gutter={12}>
-                <Col span={12}>
+                <Col span={8}>
+                  <Form.Item name="birthYear" label="Năm sinh">
+                    <InputNumber
+                      min={1950}
+                      max={new Date().getFullYear()}
+                      placeholder="2004"
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
                   <Form.Item name="joinDate" label="Ngày tham gia">
                     <Input type="date" />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
-                  <Form.Item name="schoolOrJob" label="Trường học / Nơi làm việc / Phòng NSV">
-                    <Input placeholder="ĐH Bách Khoa / Phòng NSV..." />
+                <Col span={8}>
+                  <Form.Item name="schoolOrJob" label="Trường / Nơi ở">
+                    <Input placeholder="ĐH / Phòng NSV..." />
                   </Form.Item>
                 </Col>
               </Row>

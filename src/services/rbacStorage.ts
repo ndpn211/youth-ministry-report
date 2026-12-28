@@ -139,7 +139,7 @@ export function applyMemberOverrides(
 
   // Preserve any manually added members (created directly inside youth-ministry-report)
   const manualOnly = existingMembers.filter(
-    (m) => !syncedIds.has(m.id) && m.id.startsWith('mem-'),
+    (m) => !syncedIds.has(m.id) && (m.isManual || m.id.startsWith('mem-')),
   );
   return [...manualOnly, ...merged];
 }
@@ -155,7 +155,7 @@ export function computeMemberOverrides(
 ): Record<string, MemberOverride> {
   const nextOverrides = { ...currentOverrides };
   nextMembers.forEach((m) => {
-    if (!m.id.startsWith('mem-')) {
+    if (!m.isManual && !m.id.startsWith('mem-')) {
       nextOverrides[m.id] = {
         category: m.category,
       };
