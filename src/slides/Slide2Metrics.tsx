@@ -7,6 +7,7 @@ import {
   Empty,
   Row,
   Segmented,
+  Select,
   Space,
   Statistic,
   Tag,
@@ -31,6 +32,7 @@ import {
 } from 'recharts';
 import {
   Activity,
+  Calendar,
   CloudOff,
   RefreshCw,
   TrendingDown,
@@ -50,6 +52,7 @@ const { Text } = Typography;
 interface Slide2MetricsProps {
   metrics: AttendanceMetric[];
   members: Member[];
+  weekLabel?: string;
   syncing: boolean;
   apiConnected: boolean;
   needsAuth?: boolean;
@@ -85,6 +88,7 @@ function inferAgeBracket(member: Member): string {
 export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   metrics,
   members,
+  weekLabel,
   syncing,
   apiConnected,
   needsAuth = false,
@@ -95,6 +99,41 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   isPresentation = false,
 }) => {
   const [viewMode, setViewMode] = useState<'month' | 'quarter' | 'year'>('month');
+  const [selectedYear, setSelectedYear] = useState<number | 'all' | 'latest'>('latest');
+
+  const availableYears = useMemo(() => {
+    const years = Array.from(
+      new Set(
+        metrics
+          .map((m) => m.year)
+          .filter((y): y is number => typeof y === 'number' && y >= 2000),
+      ),
+    ).sort((a, b) => b - a);
+    return years;
+  }, [metrics]);
+
+  const effectiveYear: number | 'all' =
+    selectedYear === 'latest'
+      ? availableYears[0] ?? 'all'
+      : selectedYear !== 'all' && availableYears.length > 0 && !availableYears.includes(selectedYear)
+      ? availableYears[0]
+      : selectedYear;
+
+  const yearFilteredMetrics = useMemo(() => {
+    if (effectiveYear === 'all') return metrics;
+    return metrics.filter((m) => (m.year ?? effectiveYear) === effectiveYear);
+  }, [metrics, effectiveYear]);
+
+  const timeRangeSummary = useMemo(() => {
+    if (yearFilteredMetrics.length === 0) return null;
+    const first = yearFilteredMetrics[0];
+    const last = yearFilteredMetrics[yearFilteredMetrics.length - 1];
+    const totalWeeks = yearFilteredMetrics.reduce((s, m) => s + (m.weekCount || 0), 0);
+    const periodSpan =
+      first.period === last.period ? first.period : `${first.period} – ${last.period}`;
+    const yearText = effectiveYear === 'all' ? 'Tất cả các năm' : `Năm ${effectiveYear}`;
+    return { yearText, periodSpan, totalWeeks };
+  }, [yearFilteredMetrics, effectiveYear]);
 
   // 1. Filter members strictly <= 35 years old for TNSV analytics
   const youthMembers = useMemo(() => {
@@ -128,12 +167,18 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   // Aggregate metrics by Tháng / Quý / Năm
   const chartData = useMemo(() => {
     if (viewMode === 'month') {
-      return metrics;
+      if (effectiveYear === 'all' && availableYears.length > 1) {
+        return yearFilteredMetrics.map((m) => ({
+          ...m,
+          period: m.year ? `${m.period}/${String(m.year).slice(-2)}` : m.period,
+        }));
+      }
+      return yearFilteredMetrics;
     }
     if (viewMode === 'quarter') {
       const quarters: Array<'Q1' | 'Q2' | 'Q3' | 'Q4'> = ['Q1', 'Q2', 'Q3', 'Q4'];
       return quarters.map((q) => {
-        const items = metrics.filter((m) => m.quarter === q);
+        const items = yearFilteredMetrics.filter((m) => m.quarter === q);
         if (items.length === 0) {
           return {
             id: q,
@@ -170,9 +215,9 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
     }
 
     // Year summary
-    if (metrics.length === 0) return [];
+    if (yearFilteredMetrics.length === 0) return [];
     const extraYear: Record<string, number> = {};
-    metrics.forEach((item) => {
+    yearFilteredMetrics.forEach((item) => {
       if (!item.extraMetrics) return;
       Object.entries(item.extraMetrics).forEach(([k, v]) => {
         extraYear[k] = (extraYear[k] || 0) + v;
@@ -180,21 +225,21 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
     });
     return [
       {
-        id: 'year-2026',
-        period: 'Cả năm',
+        id: `year-${effectiveYear}`,
+        period: effectiveYear === 'all' ? 'Tất cả' : `Năm ${effectiveYear}`,
         quarter: 'Q4' as const,
-        totalRegistered: metrics[metrics.length - 1].totalRegistered,
+        totalRegistered: yearFilteredMetrics[yearFilteredMetrics.length - 1].totalRegistered,
         avgAttendance: Math.round(
-          metrics.reduce((s, i) => s + i.avgAttendance, 0) / metrics.length,
+          yearFilteredMetrics.reduce((s, i) => s + i.avgAttendance, 0) / yearFilteredMetrics.length,
         ),
-        newStudents: metrics.reduce((s, i) => s + i.newStudents, 0),
+        newStudents: yearFilteredMetrics.reduce((s, i) => s + i.newStudents, 0),
         retentionRate: Math.round(
-          metrics.reduce((s, i) => s + i.retentionRate, 0) / metrics.length,
+          yearFilteredMetrics.reduce((s, i) => s + i.retentionRate, 0) / yearFilteredMetrics.length,
         ),
         extraMetrics: Object.keys(extraYear).length > 0 ? extraYear : undefined,
       },
     ];
-  }, [metrics, viewMode]);
+  }, [yearFilteredMetrics, viewMode, effectiveYear, availableYears.length]);
 
   // 4 Core KPIs with period-over-period comparison
   const kpis = useMemo(() => {
@@ -261,6 +306,20 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
             <Tag color="geekblue" style={{ borderRadius: 999, margin: 0, fontWeight: 600 }}>
               TNSV ≤ 35 tuổi ({youthMembers.length} HS)
             </Tag>
+            {availableYears.length > 0 && (
+              <Select
+                size="small"
+                value={effectiveYear}
+                onChange={(val) => setSelectedYear(val)}
+                style={{ width: 118 }}
+                options={[
+                  ...availableYears.map((y) => ({ label: `Năm ${y}`, value: y })),
+                  ...(availableYears.length > 1
+                    ? [{ label: 'Tất cả năm', value: 'all' as const }]
+                    : []),
+                ]}
+              />
+            )}
             <Segmented
               value={viewMode}
               onChange={(val) => setViewMode(val as 'month' | 'quarter' | 'year')}
@@ -284,14 +343,33 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         }
       />
 
-      {/* API Status Banner */}
-      {!isPresentation && (
-        <div style={{ marginBottom: 14 }}>
-          {apiConnected ? (
+      {/* Active Time Scope & API Status Banner */}
+      <div
+        style={{
+          marginBottom: 14,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        {timeRangeSummary && (
+          <Tag
+            color="processing"
+            icon={<Calendar size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
+            style={{ borderRadius: 999, padding: '3px 12px', fontWeight: 600, margin: 0 }}
+          >
+            Dữ liệu: {timeRangeSummary.yearText} • {timeRangeSummary.periodSpan}
+            {timeRangeSummary.totalWeeks > 0 ? ` (${timeRangeSummary.totalWeeks} tuần)` : ''}
+            {weekLabel ? ` • Tuần mới nhất: ${weekLabel}` : ''}
+          </Tag>
+        )}
+        {!isPresentation &&
+          (apiConnected ? (
             <Tag
               color="success"
               icon={<Wifi size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
-              style={{ borderRadius: 999, padding: '3px 12px' }}
+              style={{ borderRadius: 999, padding: '3px 12px', margin: 0 }}
             >
               Đã đồng bộ dữ liệu thật từ app Điểm danh (Chế độ chỉ đọc)
               {lastSyncedAt ? ` • Cập nhật lúc ${lastSyncedAt}` : ''}
@@ -318,9 +396,8 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
                 </span>
               }
             />
-          )}
-        </div>
-      )}
+          ))}
+      </div>
 
       {metrics.length === 0 && youthMembers.length === 0 ? (
         <Card className="ministry-card" styles={{ body: { padding: 48 } }}>

@@ -25,6 +25,9 @@ export type QuarterCode = 'Q1' | 'Q2' | 'Q3' | 'Q4';
 export interface AttendanceMetric {
   id: string;
   period: string; // e.g., 'T1', 'T2', ... 'T12'
+  year?: number;
+  month?: number;
+  weekCount?: number;
   quarter: QuarterCode;
   totalRegistered: number;
   avgAttendance: number;

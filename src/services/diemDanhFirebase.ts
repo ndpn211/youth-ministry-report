@@ -318,10 +318,13 @@ export async function syncFromDiemDanhFirestore(
   const allCareRecords: StudentCareRecord[] = [];
   const allActivities: MinistryEvent[] = [];
 
-  // Monthly accumulators summed across all loaded workspaces (TNSV <= 35 only)
+  // Monthly accumulators summed across all loaded workspaces (TNSV <= 35 only), keyed by YYYY-MM
   const monthStats = new Map<
-    number,
+    string,
     {
+      year: number;
+      month: number;
+      weekCount: number;
       totalRegistered: number;
       avgAttendance: number;
       newStudents: number;
@@ -335,7 +338,7 @@ export async function syncFromDiemDanhFirestore(
     }
   >();
 
-  let latestWeekLabel = 'Tuần hiện tại';
+  let latestWeekLabel = '';
 
   loadedWorkspaces.forEach(({ wsId, rawMembers, rawWeeks, rawFollowUps, rawActivities }) => {
     const wsLabel = WORKSPACE_LABELS[wsId];
@@ -371,15 +374,22 @@ export async function syncFromDiemDanhFirestore(
       (m) => m.category === 'Mới' || m.membershipStatus === 'new_transfer',
     ).length;
 
-    const byMonth = new Map<number, RawAttendanceWeekDoc[]>();
+    const byYearMonth = new Map<string, { year: number; month: number; weeks: RawAttendanceWeekDoc[] }>();
     rawWeeks.forEach((w) => {
       const m = w.month && w.month >= 1 && w.month <= 12 ? w.month : 1;
-      const arr = byMonth.get(m) || [];
-      arr.push(w);
-      byMonth.set(m, arr);
+      let y = typeof w.year === 'number' && w.year >= 2000 ? w.year : 0;
+      if (!y && w.weekKey) {
+        const ym = w.weekKey.match(/^(\d{4})/);
+        if (ym) y = Number(ym[1]);
+      }
+      if (!y) y = new Date().getFullYear();
+      const ymKey = `${y}-${String(m).padStart(2, '0')}`;
+      const existing = byYearMonth.get(ymKey) || { year: y, month: m, weeks: [] };
+      existing.weeks.push(w);
+      byYearMonth.set(ymKey, existing);
     });
 
-    byMonth.forEach((weeks, monthNum) => {
+    byYearMonth.forEach(({ year, month: monthNum, weeks }, ymKey) => {
       let sumAny = 0;
       let sumPrayer = 0;
       let sumGospel = 0;
@@ -405,7 +415,10 @@ export async function syncFromDiemDanhFirestore(
       });
 
       const wkCount = Math.max(1, weeks.length);
-      const curr = monthStats.get(monthNum) || {
+      const curr = monthStats.get(ymKey) || {
+        year,
+        month: monthNum,
+        weekCount: 0,
         totalRegistered: 0,
         avgAttendance: 0,
         newStudents: 0,
@@ -418,6 +431,7 @@ export async function syncFromDiemDanhFirestore(
         ncss: 0,
       };
 
+      curr.weekCount = Math.max(curr.weekCount, weeks.length);
       curr.totalRegistered += activeYouthCount;
       curr.avgAttendance += Math.round(sumAny / wkCount);
       curr.newStudents += newYouthCount;
@@ -428,12 +442,12 @@ export async function syncFromDiemDanhFirestore(
       curr.tienTri += Math.round(sumProphesy / wkCount);
       curr.phucAm += Math.round(sumGospel / wkCount);
       curr.ncss += Math.round(sumLifeStudy / wkCount);
-      monthStats.set(monthNum, curr);
+      monthStats.set(ymKey, curr);
     });
 
     // 3. Map Care Records from latest week
     const latestWeek = rawWeeks[rawWeeks.length - 1];
-    if (latestWeek?.weekKey) {
+    if (latestWeek?.weekKey && (!latestWeekLabel || latestWeek.weekKey.localeCompare(latestWeekLabel) > 0)) {
       latestWeekLabel = latestWeek.weekKey;
     }
     const latestMaskMap = latestWeek?.records || {};
@@ -498,17 +512,20 @@ export async function syncFromDiemDanhFirestore(
     });
   });
 
-  const sortedMonths = Array.from(monthStats.keys()).sort((a, b) => a - b);
-  const metrics: AttendanceMetric[] = sortedMonths.map((monthNum) => {
-    const s = monthStats.get(monthNum)!;
+  const sortedKeys = Array.from(monthStats.keys()).sort((a, b) => a.localeCompare(b));
+  const metrics: AttendanceMetric[] = sortedKeys.map((ymKey) => {
+    const s = monthStats.get(ymKey)!;
     const retentionRate =
       s.totalRegistered > 0
         ? Math.min(100, Math.round((s.avgAttendance / s.totalRegistered) * 100))
         : 0;
     return {
-      id: `fs-m-${monthNum}`,
-      period: `T${monthNum}`,
-      quarter: QUARTER_BY_MONTH[monthNum - 1] || 'Q1',
+      id: `fs-${s.year}-m-${s.month}`,
+      period: `T${s.month}`,
+      year: s.year,
+      month: s.month,
+      weekCount: s.weekCount,
+      quarter: QUARTER_BY_MONTH[s.month - 1] || 'Q1',
       totalRegistered: s.totalRegistered,
       avgAttendance: s.avgAttendance,
       newStudents: s.newStudents,
@@ -529,7 +546,7 @@ export async function syncFromDiemDanhFirestore(
     members: allMembers,
     metrics,
     careRecords: allCareRecords,
-    weekLabel: latestWeekLabel,
+    weekLabel: latestWeekLabel || 'Tuần hiện tại',
     activities: allActivities,
     syncedWorkspaces: loadedWorkspaces.map((w) => w.wsId),
     syncedAt: new Date().toLocaleTimeString('vi-VN'),

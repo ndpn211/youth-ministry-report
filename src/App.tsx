@@ -351,6 +351,7 @@ const AppContent: React.FC<{
           <Slide2Metrics
             metrics={data.metrics}
             members={data.members}
+            weekLabel={data.careConfig.weekLabel}
             syncing={syncingMetrics}
             apiConnected={apiConnected}
             needsAuth={!firebaseUser && !getAttendanceApiUrl()}
