@@ -40,6 +40,7 @@ import type {
 } from '../types/report';
 import { EventDetailWorkspaceDrawer } from '../components/EventDetailWorkspaceDrawer';
 import { SlideHeader } from '../components/SlideHeader';
+import { SubscribeCalendarButton } from '../components/SubscribeCalendarButton';
 import { createId } from '../utils/format';
 
 const { Text, Paragraph } = Typography;
@@ -560,6 +561,8 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
           </Space>
         }
       />
+
+      <SubscribeCalendarButton isPresentation={isPresentation} />
 
       <Card className="ministry-card" styles={{ body: { padding: '4px 16px 12px' } }} style={{ marginBottom: 14 }}>
         <Tabs
