@@ -289,6 +289,31 @@ async function fetchSingleWorkspaceData(wsId: DiemDanhWorkspaceId) {
   };
 }
 
+function formatWeekDisplay(weekKey?: string): string {
+  if (!weekKey) return '';
+  const trimmed = weekKey.trim();
+  const isoDateMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDateMatch) {
+    const [, y, m, d] = isoDateMatch;
+    return `${d}/${m}/${y}`;
+  }
+  const isoWeekMatch = trimmed.match(/^(\d{4})-W(\d{1,2})$/i);
+  if (isoWeekMatch) {
+    const year = Number(isoWeekMatch[1]);
+    const week = Number(isoWeekMatch[2]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const dayOfWeek = jan4.getUTCDay() || 7;
+    const monday = new Date(jan4);
+    monday.setUTCDate(jan4.getUTCDate() - dayOfWeek + 1 + (week - 1) * 7);
+    const sunday = new Date(monday);
+    sunday.setUTCDate(monday.getUTCDate() + 6);
+    const fmt = (dt: Date) =>
+      `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+    return `${fmt(monday)}–${fmt(sunday)}/${sunday.getUTCFullYear()}`;
+  }
+  return trimmed;
+}
+
 export async function syncFromDiemDanhFirestore(
   workspaceFilter: DiemDanhWorkspaceFilter = 'all',
 ): Promise<DiemDanhSyncPayload> {
@@ -343,6 +368,18 @@ export async function syncFromDiemDanhFirestore(
   loadedWorkspaces.forEach(({ wsId, rawMembers, rawWeeks, rawFollowUps, rawActivities }) => {
     const wsLabel = WORKSPACE_LABELS[wsId];
 
+    // Precompute each member's latest attended week
+    const memberLastWeekMap = new Map<string, string>();
+    rawWeeks.forEach((wk) => {
+      const wkLabel = formatWeekDisplay(wk.weekKey || wk.id);
+      if (!wkLabel || !wk.records) return;
+      Object.entries(wk.records).forEach(([memberId, mask]) => {
+        if (mask && mask > 0) {
+          memberLastWeekMap.set(memberId, wkLabel);
+        }
+      });
+    });
+
     // 1. Map Members
     rawMembers.forEach((m) => {
       const uniqueId = `${wsId}_${m.id}`;
@@ -361,6 +398,7 @@ export async function syncFromDiemDanhFirestore(
         joinDate: toIsoDateString(m.createdAt),
         birthYear: extractBirthYear(m),
         note: m.note || '',
+        lastAttendanceWeek: memberLastWeekMap.get(m.id),
       });
     });
 
@@ -546,7 +584,7 @@ export async function syncFromDiemDanhFirestore(
     members: allMembers,
     metrics,
     careRecords: allCareRecords,
-    weekLabel: latestWeekLabel || 'Tuần hiện tại',
+    weekLabel: formatWeekDisplay(latestWeekLabel) || 'Tuần hiện tại',
     activities: allActivities,
     syncedWorkspaces: loadedWorkspaces.map((w) => w.wsId),
     syncedAt: new Date().toLocaleTimeString('vi-VN'),
