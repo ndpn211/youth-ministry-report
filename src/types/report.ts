@@ -49,6 +49,7 @@ export interface MinistryEvent {
   expectedParticipants: number;
   status: EventStatus;
   description: string;
+  richContentHtml?: string;
   objectives: string[];
 }
 
@@ -64,6 +65,9 @@ export interface CoordinationTask {
   status: TaskStatus;
   deadline: string;
   priority: TaskPriority;
+  quantity?: number;
+  unitPrice?: number;
+  actualAmount?: number;
   note?: string;
 }
 
@@ -72,6 +76,7 @@ export type BudgetStatus = 'Đã quyết toán' | 'Đang chi' | 'Chưa chi';
 export interface BudgetItem {
   id: string;
   eventId: string;
+  linkedTaskId?: string;
   itemName: string;
   category: string;
   estimatedAmount: number;

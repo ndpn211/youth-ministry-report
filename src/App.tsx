@@ -300,6 +300,76 @@ const AppContent: React.FC<{
             budgets={data.budgets}
             onChangeEvents={(events) => setData((prev) => ({ ...prev, events }))}
             onChangeTasks={(tasks) => setData((prev) => ({ ...prev, tasks }))}
+            onSaveWorkspace={(updatedEvent, updatedEventTasks) => {
+              setData((prev) => {
+                const nextEvents = prev.events.map((e) =>
+                  e.id === updatedEvent.id ? updatedEvent : e,
+                );
+                const otherTasks = prev.tasks.filter((t) => t.eventId !== updatedEvent.id);
+                const nextTasks = [...otherTasks, ...updatedEventTasks];
+
+                // Auto-aggregate financial rows from event spreadsheet into Slide 4 (budgets)
+                const manualBudgets = prev.budgets.filter(
+                  (b) => !(b.eventId === updatedEvent.id && b.linkedTaskId),
+                );
+                const syncedBudgets = updatedEventTasks
+                  .filter(
+                    (t) =>
+                      (t.quantity ?? 1) * (t.unitPrice ?? 0) > 0 ||
+                      (t.actualAmount ?? 0) > 0,
+                  )
+                  .map((t) => {
+                    const est = (t.quantity ?? 1) * (t.unitPrice ?? 0);
+                    const act = t.actualAmount ?? 0;
+                    return {
+                      id: `bdg-sync-${t.id}`,
+                      eventId: updatedEvent.id,
+                      linkedTaskId: t.id,
+                      itemName: t.title || 'Khoản chi hoạt động',
+                      category: t.department || 'Ẩm thực & Hậu cần',
+                      estimatedAmount: est,
+                      actualAmount: act,
+                      status: (act >= est && est > 0
+                        ? 'Đã quyết toán'
+                        : act > 0
+                        ? 'Đang chi'
+                        : 'Chưa chi') as 'Đã quyết toán' | 'Đang chi' | 'Chưa chi',
+                      note: t.note,
+                    };
+                  });
+                const nextBudgets = [...manualBudgets, ...syncedBudgets];
+
+                // Auto-aggregate task completion % into Slide 5 (goals)
+                const totalTasksCount = nextTasks.length;
+                const doneTasksCount = nextTasks.filter((t) => t.status === 'Hoàn thành').length;
+                const completionPct =
+                  totalTasksCount > 0
+                    ? Math.round((doneTasksCount / totalTasksCount) * 100)
+                    : 0;
+                const autoGoalId = 'goal-auto-tasks';
+                const hasAutoGoal = prev.goals.some((g) => g.id === autoGoalId);
+                const autoGoal = {
+                  id: autoGoalId,
+                  title: 'Tiến độ hoàn thành đầu việc các hoạt động',
+                  category: 'Đào tạo nhân sự',
+                  unit: '%',
+                  targetValue: 100,
+                  actualValue: completionPct,
+                  note: `Tổng hợp tự động: ${doneTasksCount}/${totalTasksCount} đầu việc đã hoàn thành`,
+                };
+                const nextGoals = hasAutoGoal
+                  ? prev.goals.map((g) => (g.id === autoGoalId ? autoGoal : g))
+                  : [autoGoal, ...prev.goals];
+
+                return {
+                  ...prev,
+                  events: nextEvents,
+                  tasks: nextTasks,
+                  budgets: nextBudgets,
+                  goals: nextGoals,
+                };
+              });
+            }}
             isPresentation={isPresentation}
           />
         );

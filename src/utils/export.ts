@@ -96,30 +96,40 @@ export function exportReportToExcel(data: ReportData): void {
 
   // 4. Phoi_Hop
   const eventFreqMap = new Map(data.events.map((e) => [e.id, e.frequency]));
-  const sheet4Rows = data.tasks.map((t, idx) => ({
-    STT: idx + 1,
-    'Chu kỳ': eventFreqMap.get(t.eventId) || '',
-    'Sự kiện liên kết': eventTitleMap.get(t.eventId) || t.eventId,
-    'Đầu việc phối hợp': t.title,
-    'Ban phụ trách': t.department,
-    'Người thực hiện': t.assignee,
-    'Trạng thái': t.status,
-    'Mức ưu tiên': t.priority,
-    'Hạn chót': t.deadline,
-    'Ghi chú': t.note || '',
-  }));
+  const sheet4Rows = data.tasks.map((t, idx) => {
+    const qty = t.quantity ?? 1;
+    const price = t.unitPrice ?? 0;
+    return {
+      STT: idx + 1,
+      'Chu kỳ': eventFreqMap.get(t.eventId) || '',
+      'Sự kiện liên kết': eventTitleMap.get(t.eventId) || t.eventId,
+      'Đầu việc phối hợp': t.title,
+      'Ban phụ trách': t.department,
+      'Người thực hiện': t.assignee,
+      'Hạn chót': t.deadline,
+      'Số lượng': qty,
+      'Đơn giá (VND)': price,
+      'Thành tiền (VND)': qty * price,
+      'Thực chi (VND)': t.actualAmount ?? 0,
+      'Trạng thái': t.status,
+      'Ghi chú': t.note || '',
+    };
+  });
   const ws4 = XLSX.utils.json_to_sheet(sheet4Rows);
   ws4['!cols'] = [
     { wch: 5 },
     { wch: 12 },
+    { wch: 32 },
     { wch: 34 },
-    { wch: 38 },
-    { wch: 22 },
     { wch: 20 },
+    { wch: 18 },
+    { wch: 13 },
+    { wch: 10 },
+    { wch: 15 },
     { wch: 16 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 28 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 26 },
   ];
   XLSX.utils.book_append_sheet(wb, ws4, 'Phoi_Hop');
 

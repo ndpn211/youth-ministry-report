@@ -4,20 +4,15 @@ import {
   Button,
   Card,
   Col,
-  Descriptions,
-  Drawer,
   Empty,
   Form,
   Input,
   InputNumber,
-  List,
   Modal,
   Popconfirm,
   Row,
   Select,
   Space,
-  Statistic,
-  Table,
   Tabs,
   Tag,
   Typography,
@@ -25,15 +20,12 @@ import {
 import {
   Calendar,
   CalendarClock,
-  CheckCircle2,
   ClipboardList,
-  Compass,
   Edit2,
   MapPin,
   Plus,
   Trash2,
   User,
-  Wallet,
 } from 'lucide-react';
 import { DEPARTMENTS, EVENT_FREQUENCIES, SLIDE_DEFINITIONS } from '../data/mockData';
 import type {
@@ -46,8 +38,9 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '../types/report';
+import { EventDetailWorkspaceDrawer } from '../components/EventDetailWorkspaceDrawer';
 import { SlideHeader } from '../components/SlideHeader';
-import { createId, formatVND } from '../utils/format';
+import { createId } from '../utils/format';
 
 const { Text, Paragraph } = Typography;
 
@@ -57,6 +50,10 @@ interface Slide3EventsProps {
   budgets: BudgetItem[];
   onChangeEvents: (events: MinistryEvent[]) => void;
   onChangeTasks: (tasks: CoordinationTask[]) => void;
+  onSaveWorkspace: (
+    updatedEvent: MinistryEvent,
+    updatedEventTasks: CoordinationTask[],
+  ) => void;
   isPresentation?: boolean;
 }
 
@@ -97,6 +94,7 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
   budgets,
   onChangeEvents,
   onChangeTasks,
+  onSaveWorkspace,
   isPresentation = false,
 }) => {
   const [activeTab, setActiveTab] = useState<CycleTabKey>('ALL');
@@ -336,7 +334,7 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
               >
                 <Space size={8}>
                   <Button size="small" type="link" onClick={() => setDrawerEvent(evt)} style={{ padding: 0 }}>
-                    Chi tiết & Kinh phí
+                    {isPresentation ? 'Xem nội dung & Bảng chi tiết' : 'Soạn Word & Bảng Excel'}
                     {eventBudgetEst > 0 ? ` (${(eventBudgetEst / 1_000_000).toFixed(1)}tr)` : ''}
                   </Button>
                 </Space>
@@ -496,21 +494,6 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
     );
   };
 
-  // Drawer linked data
-  const drawerTasks = useMemo(
-    () => (drawerEvent ? tasks.filter((t) => t.eventId === drawerEvent.id) : []),
-    [drawerEvent, tasks],
-  );
-  const drawerBudgets = useMemo(
-    () => (drawerEvent ? budgets.filter((b) => b.eventId === drawerEvent.id) : []),
-    [drawerEvent, budgets],
-  );
-  const drawerBudgetTotals = useMemo(() => {
-    const est = drawerBudgets.reduce((s, b) => s + b.estimatedAmount, 0);
-    const act = drawerBudgets.reduce((s, b) => s + b.actualAmount, 0);
-    return { est, act, diff: est - act };
-  }, [drawerBudgets]);
-
   const tabItems = [
     {
       key: 'ALL',
@@ -618,166 +601,17 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
         <div>{filteredEvents.map(renderEventWithTasks)}</div>
       )}
 
-      {/* Event Detail Drawer (3 Sub-Tabs) */}
-      <Drawer
-        title={
-          drawerEvent ? (
-            <div>
-              <Space size={6} style={{ marginBottom: 4 }}>
-                <Tag color={FREQUENCY_COLOR[drawerEvent.frequency]}>
-                  Chu kỳ: {drawerEvent.frequency}
-                </Tag>
-                <Tag>{drawerEvent.quarter}</Tag>
-              </Space>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>{drawerEvent.title}</div>
-            </div>
-          ) : null
-        }
-        open={Boolean(drawerEvent)}
+      {/* Large Word + Excel Event Workspace Drawer */}
+      <EventDetailWorkspaceDrawer
+        event={drawerEvent}
+        tasks={tasks}
+        isPresentation={isPresentation}
         onClose={() => setDrawerEvent(null)}
-        width={640}
-        zIndex={1200}
-      >
-        {drawerEvent && (
-          <Tabs
-            defaultActiveKey="content"
-            items={[
-              {
-                key: 'content',
-                label: (
-                  <Space size={6}>
-                    <Compass size={14} />
-                    <span>Nội dung</span>
-                  </Space>
-                ),
-                children: (
-                  <Space direction="vertical" size={16} style={{ width: '100%' }}>
-                    <Descriptions bordered size="small" column={1}>
-                      <Descriptions.Item label="Chu kỳ">{drawerEvent.frequency}</Descriptions.Item>
-                      <Descriptions.Item label="Thời gian">{drawerEvent.dateRange}</Descriptions.Item>
-                      <Descriptions.Item label="Địa điểm">{drawerEvent.location}</Descriptions.Item>
-                      <Descriptions.Item label="Phụ trách">{drawerEvent.leadPerson}</Descriptions.Item>
-                      <Descriptions.Item label="Dự kiến tham dự">
-                        {drawerEvent.expectedParticipants} người
-                      </Descriptions.Item>
-                    </Descriptions>
-                    <div>
-                      <Text strong style={{ display: 'block', marginBottom: 6 }}>
-                        Mô tả chương trình
-                      </Text>
-                      <Paragraph>{drawerEvent.description}</Paragraph>
-                    </div>
-                    {drawerEvent.objectives.length > 0 && (
-                      <List
-                        size="small"
-                        header={<Text strong>Mục tiêu trọng tâm</Text>}
-                        dataSource={drawerEvent.objectives}
-                        renderItem={(obj) => (
-                          <List.Item style={{ paddingInline: 0 }}>
-                            <Space align="start">
-                              <CheckCircle2 size={15} color="#10b981" style={{ marginTop: 3 }} />
-                              <span>{obj}</span>
-                            </Space>
-                          </List.Item>
-                        )}
-                      />
-                    )}
-                  </Space>
-                ),
-              },
-              {
-                key: 'tasks',
-                label: (
-                  <Space size={6}>
-                    <ClipboardList size={14} />
-                    <span>Phối hợp ({drawerTasks.length})</span>
-                  </Space>
-                ),
-                children: (
-                  <Table
-                    rowKey="id"
-                    size="small"
-                    pagination={false}
-                    dataSource={drawerTasks}
-                    locale={{ emptyText: 'Chưa có đầu việc' }}
-                    columns={[
-                      { title: 'Đầu việc', dataIndex: 'title' },
-                      { title: 'Ban', dataIndex: 'department', render: (d: string) => <Tag>{d}</Tag> },
-                      { title: 'Hạn', dataIndex: 'deadline', width: 105 },
-                      { title: 'Trạng thái', dataIndex: 'status', width: 115 },
-                    ]}
-                  />
-                ),
-              },
-              {
-                key: 'budgets',
-                label: (
-                  <Space size={6}>
-                    <Wallet size={14} />
-                    <span>Kinh phí ({drawerBudgets.length})</span>
-                  </Space>
-                ),
-                children: (
-                  <Space direction="vertical" size={12} style={{ width: '100%' }}>
-                    <Row gutter={12}>
-                      <Col span={8}>
-                        <Card size="small">
-                          <Statistic
-                            title="Tổng dự trù"
-                            value={drawerBudgetTotals.est}
-                            formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{ fontSize: 14, fontWeight: 700, color: '#2563eb' }}
-                          />
-                        </Card>
-                      </Col>
-                      <Col span={8}>
-                        <Card size="small">
-                          <Statistic
-                            title="Đã chi"
-                            value={drawerBudgetTotals.act}
-                            formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{ fontSize: 14, fontWeight: 700, color: '#10b981' }}
-                          />
-                        </Card>
-                      </Col>
-                      <Col span={8}>
-                        <Card size="small">
-                          <Statistic
-                            title="Còn lại"
-                            value={drawerBudgetTotals.diff}
-                            formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{ fontSize: 14, fontWeight: 700 }}
-                          />
-                        </Card>
-                      </Col>
-                    </Row>
-                    <Table
-                      rowKey="id"
-                      size="small"
-                      pagination={false}
-                      dataSource={drawerBudgets}
-                      locale={{ emptyText: 'Chưa có khoản kinh phí' }}
-                      columns={[
-                        { title: 'Khoản mục', dataIndex: 'itemName' },
-                        {
-                          title: 'Dự trù',
-                          dataIndex: 'estimatedAmount',
-                          render: (v: number) => formatVND(v),
-                        },
-                        {
-                          title: 'Thực chi',
-                          dataIndex: 'actualAmount',
-                          render: (v: number) => formatVND(v),
-                        },
-                      ]}
-                    />
-                  </Space>
-                ),
-              },
-            ]}
-          />
-        )}
-      </Drawer>
+        onSaveAndAggregate={(updatedEvent, updatedEventTasks) => {
+          onSaveWorkspace(updatedEvent, updatedEventTasks);
+          setDrawerEvent(updatedEvent);
+        }}
+      />
 
       {/* Add / Edit Event Modal */}
       <Modal

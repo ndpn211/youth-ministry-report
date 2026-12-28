@@ -184,6 +184,11 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
                     <div style={{ fontSize: 10, color: '#475569' }}>
                       Phụ trách: {e.leadPerson} • {e.status}
                     </div>
+                    {e.description && (
+                      <div style={{ fontSize: 10, color: '#334155', marginTop: 2 }}>
+                        {e.description}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div>{e.dateRange}</div>
@@ -194,12 +199,16 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
                       <span style={{ color: '#64748b' }}>Chưa có đầu việc</span>
                     ) : (
                       <ul style={{ margin: 0, paddingLeft: 14 }}>
-                        {linkedTasks.map((t) => (
-                          <li key={t.id}>
-                            <strong>[{t.department}]</strong> {t.title} — {t.assignee} ({t.status}, hạn{' '}
-                            {t.deadline})
-                          </li>
-                        ))}
+                        {linkedTasks.map((t) => {
+                          const total = (t.quantity ?? 1) * (t.unitPrice ?? 0);
+                          return (
+                            <li key={t.id}>
+                              <strong>[{t.department}]</strong> {t.title} — {t.assignee} (
+                              {t.status}, hạn {t.deadline}
+                              {total > 0 ? `, ${formatVND(total)}` : ''})
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </td>
