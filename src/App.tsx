@@ -42,6 +42,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { TnsvLogo } from './components/TnsvLogo';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { SLIDE_DEFINITIONS } from './data/mockData';
 import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
 import {
@@ -1036,7 +1037,9 @@ export function App() {
       }}
     >
       <AntdApp>
-        <AppContent isDark={isDark} onToggleTheme={() => setIsDark((d) => !d)} />
+        <ErrorBoundary>
+          <AppContent isDark={isDark} onToggleTheme={() => setIsDark((d) => !d)} />
+        </ErrorBoundary>
       </AntdApp>
     </ConfigProvider>
   );

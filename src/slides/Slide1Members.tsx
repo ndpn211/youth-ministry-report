@@ -126,9 +126,9 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
           : m.category === categoryTab;
       const matchSearch =
         !q ||
-        m.fullName.toLowerCase().includes(q) ||
-        m.phone.toLowerCase().includes(q) ||
-        m.schoolOrJob.toLowerCase().includes(q);
+        (m.fullName || '').toLowerCase().includes(q) ||
+        (m.phone || '').toLowerCase().includes(q) ||
+        (m.schoolOrJob || '').toLowerCase().includes(q);
       const matchGroup = groupFilter === 'ALL' || m.group === groupFilter;
       const matchRole = roleFilter === 'ALL' || m.role === roleFilter;
       const matchStatus = statusFilter === 'ALL' || m.status === statusFilter;
@@ -222,7 +222,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
               fontWeight: 700,
             }}
           >
-            {name.split(' ').slice(-1)[0]?.[0] || 'T'}
+            {(name || 'T').split(' ').slice(-1)[0]?.[0] || 'T'}
           </Avatar>
           <div>
             <Space size={6} wrap>
@@ -538,7 +538,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                           fontWeight: 700,
                         }}
                       >
-                        {member.fullName.split(' ').slice(-1)[0]?.[0] || 'T'}
+                        {(member.fullName || 'T').split(' ').slice(-1)[0]?.[0] || 'T'}
                       </Avatar>
                       <div>
                         <Space size={6} wrap>

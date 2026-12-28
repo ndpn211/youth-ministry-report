@@ -24,6 +24,12 @@ function normalizeReportData(parsed: Partial<ReportData>): ReportData {
   const rawMembers = Array.isArray(parsed.members) ? parsed.members : [];
   const members = rawMembers.map((m) => ({
     ...m,
+    fullName: m.fullName || '(Chưa rõ tên)',
+    phone: m.phone || '',
+    schoolOrJob: m.schoolOrJob || '',
+    group: m.group || 'Chưa phân tổ',
+    role: m.role || 'Thành viên',
+    status: m.status || 'Đang sinh hoạt',
     category: m.category || 'Thanh niên',
   }));
   const rawEvents = Array.isArray(parsed.events) ? parsed.events : [];
