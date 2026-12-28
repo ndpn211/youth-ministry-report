@@ -285,6 +285,20 @@ const AppContent: React.FC<{
     }
   }, []);
 
+  useEffect(() => {
+    if (!presentationOpen) return;
+    let enteredFullscreen = Boolean(document.fullscreenElement);
+    const onFsChange = () => {
+      if (document.fullscreenElement) {
+        enteredFullscreen = true;
+      } else if (enteredFullscreen) {
+        setPresentationOpen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [presentationOpen]);
+
   const handleResetData = async () => {
     const fresh = await reportStorage.reset();
     setData(fresh);

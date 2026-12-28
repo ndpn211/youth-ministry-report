@@ -1,15 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Button, Space, Tooltip, Typography } from 'antd';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Tooltip } from 'antd';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Minimize2, Moon, Sun } from 'lucide-react';
 import { SLIDE_DEFINITIONS } from '../data/mockData';
 import type { ReportData } from '../types/report';
 
-const { Text } = Typography;
-
 interface PresentationModeProps {
   open: boolean;
-  currentSlideIndex: number; // 0..5
+  currentSlideIndex: number; // 0..4
   onSlideChange: (index: number) => void;
   onExit: () => void;
   isDark: boolean;
@@ -43,33 +41,50 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
   onExit,
   isDark,
   onToggleTheme,
-  metadata,
   renderSlide,
 }) => {
   const [direction, setDirection] = useState(1);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const touchStartX = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
 
-  const goTo = (nextIdx: number) => {
-    if (nextIdx < 0 || nextIdx >= SLIDE_DEFINITIONS.length) return;
-    setDirection(nextIdx > currentSlideIndex ? 1 : -1);
-    onSlideChange(nextIdx);
-  };
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+    }
+    hideTimerRef.current = window.setTimeout(() => {
+      setControlsVisible(false);
+    }, 2500);
+  }, []);
+
+  const goTo = useCallback(
+    (nextIdx: number) => {
+      if (nextIdx < 0 || nextIdx >= SLIDE_DEFINITIONS.length) return;
+      setDirection(nextIdx > currentSlideIndex ? 1 : -1);
+      onSlideChange(nextIdx);
+    },
+    [currentSlideIndex, onSlideChange],
+  );
 
   useEffect(() => {
     if (!open) return;
+    revealControls();
+
+    const triggerResize = window.setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 120);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         if (currentSlideIndex < SLIDE_DEFINITIONS.length - 1) {
-          setDirection(1);
-          onSlideChange(currentSlideIndex + 1);
+          goTo(currentSlideIndex + 1);
         }
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         if (currentSlideIndex > 0) {
-          setDirection(-1);
-          onSlideChange(currentSlideIndex - 1);
+          goTo(currentSlideIndex - 1);
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
@@ -78,8 +93,14 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, currentSlideIndex, onSlideChange, onExit]);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(triggerResize);
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+      }
+    };
+  }, [open, currentSlideIndex, goTo, onExit, revealControls]);
 
   if (!open) return null;
 
@@ -88,7 +109,9 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
   return (
     <div
       className="presentation-overlay"
+      onMouseMove={revealControls}
       onTouchStart={(e) => {
+        revealControls();
         touchStartX.current = e.touches[0].clientX;
       }}
       onTouchEnd={(e) => {
@@ -102,26 +125,30 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
         touchStartX.current = null;
       }}
     >
-      {/* Top Floating Controls */}
+      {/* Auto-hide Top-Right Floating Controls */}
       <div
         style={{
           position: 'fixed',
           top: 10,
-          right: 16,
+          right: 12,
           zIndex: 1030,
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
+          gap: 6,
+          opacity: controlsVisible ? 0.85 : 0,
+          pointerEvents: controlsVisible ? 'auto' : 'none',
+          transition: 'opacity 0.25s ease',
         }}
       >
         <Tooltip title={isDark ? 'Chế độ sáng' : 'Chế độ tối'}>
           <Button
             size="small"
             shape="circle"
-            icon={isDark ? <Sun size={14} /> : <Moon size={14} />}
+            icon={isDark ? <Sun size={13} /> : <Moon size={13} />}
             onClick={onToggleTheme}
             style={{
-              background: 'rgba(15, 23, 42, 0.6)',
+              background: 'rgba(15, 23, 42, 0.55)',
+              backdropFilter: 'blur(8px)',
               color: '#f8fafc',
               borderColor: 'rgba(255,255,255,0.2)',
             }}
@@ -129,28 +156,66 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
         </Tooltip>
         <Button
           size="small"
-          icon={<Minimize2 size={14} />}
+          icon={<Minimize2 size={13} />}
           onClick={onExit}
           style={{
-            background: 'rgba(15, 23, 42, 0.65)',
+            background: 'rgba(15, 23, 42, 0.6)',
+            backdropFilter: 'blur(8px)',
             color: '#f8fafc',
             borderColor: 'rgba(255,255,255,0.2)',
             borderRadius: 999,
+            fontSize: 12,
           }}
         >
           Thoát (Esc)
         </Button>
       </div>
 
-      {/* Left / Right Translucent Edge Navigation */}
+      {/* Subtle Clickable Left / Right Edge Zones */}
+      {currentSlideIndex > 0 && (
+        <div
+          onClick={() => goTo(currentSlideIndex - 1)}
+          style={{
+            position: 'fixed',
+            top: 64,
+            bottom: 24,
+            left: 0,
+            width: 18,
+            zIndex: 1015,
+            cursor: 'w-resize',
+          }}
+          aria-hidden="true"
+        />
+      )}
+      {currentSlideIndex < SLIDE_DEFINITIONS.length - 1 && (
+        <div
+          onClick={() => goTo(currentSlideIndex + 1)}
+          style={{
+            position: 'fixed',
+            top: 64,
+            bottom: 24,
+            right: 0,
+            width: 18,
+            zIndex: 1015,
+            cursor: 'e-resize',
+          }}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Auto-hide Translucent Left / Right Edge Navigation */}
       <button
         type="button"
         className="presentation-nav-btn presentation-nav-prev"
         disabled={currentSlideIndex === 0}
         onClick={() => goTo(currentSlideIndex - 1)}
         aria-label="Slide trước"
+        style={{
+          opacity: controlsVisible && currentSlideIndex > 0 ? 0.65 : 0,
+          pointerEvents: controlsVisible && currentSlideIndex > 0 ? 'auto' : 'none',
+        }}
       >
-        <ChevronLeft size={22} />
+        <ChevronLeft size={20} />
       </button>
 
       <button
@@ -159,30 +224,18 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
         disabled={currentSlideIndex === SLIDE_DEFINITIONS.length - 1}
         onClick={() => goTo(currentSlideIndex + 1)}
         aria-label="Slide tiếp theo"
+        style={{
+          opacity:
+            controlsVisible && currentSlideIndex < SLIDE_DEFINITIONS.length - 1 ? 0.65 : 0,
+          pointerEvents:
+            controlsVisible && currentSlideIndex < SLIDE_DEFINITIONS.length - 1 ? 'auto' : 'none',
+        }}
       >
-        <ChevronRight size={22} />
+        <ChevronRight size={20} />
       </button>
 
-      {/* 16:9 Stage */}
+      {/* Edge-to-Edge Fullscreen Stage */}
       <div className="presentation-stage">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingBottom: 10,
-            marginBottom: 14,
-            borderBottom: '1px solid var(--border-subtle)',
-          }}
-        >
-          <Text type="secondary" style={{ fontSize: 12, fontWeight: 600 }}>
-            {metadata.churchName} • {metadata.departmentName}
-          </Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Năm {metadata.fiscalYear}
-          </Text>
-        </div>
-
         <AnimatePresence mode="wait" custom={direction}>
           <motion.div
             key={currentSlide.key}
@@ -191,70 +244,12 @@ export const PresentationMode: React.FC<PresentationModeProps> = ({
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            style={{ width: '100%' }}
           >
             {renderSlide(currentSlideIndex, true)}
           </motion.div>
         </AnimatePresence>
-      </div>
-
-      {/* Bottom Progress Bar */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: 12,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1030,
-          background: 'rgba(15, 23, 42, 0.78)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.14)',
-          borderRadius: 999,
-          padding: '6px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
-          color: '#f8fafc',
-        }}
-      >
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5 }}>
-          {currentSlideIndex + 1} / {SLIDE_DEFINITIONS.length}
-        </span>
-
-        <Space size={6}>
-          {SLIDE_DEFINITIONS.map((s, idx) => (
-            <Tooltip key={s.key} title={s.shortTitle}>
-              <button
-                type="button"
-                onClick={() => goTo(idx)}
-                aria-label={s.shortTitle}
-                style={{
-                  width: idx === currentSlideIndex ? 22 : 8,
-                  height: 8,
-                  borderRadius: 999,
-                  border: 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  background:
-                    idx === currentSlideIndex ? '#3b82f6' : 'rgba(255, 255, 255, 0.3)',
-                }}
-              />
-            </Tooltip>
-          ))}
-        </Space>
-
-        <span
-          style={{
-            fontSize: 12,
-            color: 'rgba(248, 250, 252, 0.8)',
-            maxWidth: 180,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {currentSlide.shortTitle}
-        </span>
       </div>
     </div>
   );
