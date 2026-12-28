@@ -89,10 +89,18 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [form] = Form.useForm<Omit<Member, 'id'>>();
 
+  const isServingMember = (m: Member) =>
+    m.category === 'Anh chị em phụng sự' || m.role === 'Anh chị em phụng sự';
+
+  const roleOptions = useMemo(() => {
+    const existing = members.map((m) => m.role).filter(Boolean);
+    return Array.from(new Set([...MEMBER_ROLES, ...existing]));
+  }, [members]);
+
   const categoryCounts = useMemo(() => {
     return {
       ALL: members.length,
-      'Anh chị em phụng sự': members.filter((m) => m.category === 'Anh chị em phụng sự').length,
+      'Anh chị em phụng sự': members.filter(isServingMember).length,
       'Thanh niên': members.filter((m) => m.category === 'Thanh niên').length,
       'Sinh viên': members.filter((m) => m.category === 'Sinh viên').length,
       'Nhà sinh viên': members.filter((m) => m.category === 'Nhà sinh viên').length,
@@ -102,7 +110,12 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
   const filteredMembers = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return members.filter((m) => {
-      const matchCategory = categoryTab === 'ALL' || m.category === categoryTab;
+      const matchCategory =
+        categoryTab === 'ALL'
+          ? true
+          : categoryTab === 'Anh chị em phụng sự'
+          ? isServingMember(m)
+          : m.category === categoryTab;
       const matchSearch =
         !q ||
         m.fullName.toLowerCase().includes(q) ||
@@ -196,7 +209,32 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       ),
     },
     {
-      title: 'Danh sách',
+      title: 'Vai trò',
+      dataIndex: 'role',
+      key: 'role',
+      render: (role: string) => (
+        <Tag
+          color={
+            role === 'Anh chị em phụng sự'
+              ? 'purple'
+              : role === 'Trưởng ban' || role === 'Phó ban' || role === 'Tổ trưởng' || role === 'Trưởng nhóm'
+              ? 'gold'
+              : 'default'
+          }
+          style={{ borderRadius: 8, fontWeight: role === 'Anh chị em phụng sự' ? 600 : 500 }}
+        >
+          {role}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Tổ / Nhóm',
+      dataIndex: 'group',
+      key: 'group',
+      render: (group: string) => <Tag style={{ borderRadius: 8 }}>{group}</Tag>,
+    },
+    {
+      title: 'Phân loại danh sách',
       dataIndex: 'category',
       key: 'category',
       render: (category: MemberCategory) => (
@@ -212,20 +250,6 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         >
           {category}
         </Tag>
-      ),
-    },
-    {
-      title: 'Tổ / Nhóm',
-      dataIndex: 'group',
-      key: 'group',
-      render: (group: string) => <Tag style={{ borderRadius: 8 }}>{group}</Tag>,
-    },
-    {
-      title: 'Vai trò',
-      dataIndex: 'role',
-      key: 'role',
-      render: (role: string) => (
-        <Text strong={role === 'Trưởng ban' || role === 'Phó ban'}>{role}</Text>
       ),
     },
     {
@@ -388,7 +412,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
               onChange={setRoleFilter}
               options={[
                 { label: 'Tất cả Vai trò', value: 'ALL' },
-                ...MEMBER_ROLES.map((r) => ({ label: r, value: r })),
+                ...roleOptions.map((r) => ({ label: r, value: r })),
               ]}
             />
           </Col>
@@ -598,25 +622,23 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item
-                name="category"
-                label="Phân loại danh sách"
-                rules={[{ required: true, message: 'Chọn phân loại' }]}
-              >
-                <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
                 name="role"
                 label="Vai trò"
                 rules={[{ required: true, message: 'Chọn vai trò' }]}
               >
                 <Select
                   showSearch
-                  options={Array.from(
-                    new Set([...MEMBER_ROLES, ...(editingMember?.role ? [editingMember.role] : [])]),
-                  ).map((r) => ({ label: r, value: r }))}
+                  options={roleOptions.map((r) => ({ label: r, value: r }))}
                 />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="category"
+                label="Phân loại danh sách"
+                rules={[{ required: true, message: 'Chọn phân loại' }]}
+              >
+                <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
               </Form.Item>
             </Col>
           </Row>

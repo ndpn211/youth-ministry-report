@@ -82,11 +82,13 @@ export const MEMBER_GROUPS = [
 ];
 
 export const MEMBER_ROLES = [
+  'Anh chị em phụng sự',
   'Trưởng ban',
   'Phó ban',
   'Tổ trưởng',
+  'Trưởng nhóm',
+  'Cộng tác viên',
   'Thành viên',
-  'Sinh viên',
 ];
 
 export const DEPARTMENTS = [
