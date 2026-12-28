@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Col,
+  Empty,
   Form,
   Input,
   InputNumber,
@@ -119,8 +120,13 @@ export const Slide6Goals: React.FC<Slide6GoalsProps> = ({
         }
       />
 
-      <Row gutter={[14, 14]}>
-        {goals.map((goal) => {
+      {goals.length === 0 ? (
+        <Card className="ministry-card">
+          <Empty description="Chưa có mục tiêu nào. Bấm 'Thêm mục tiêu' hoặc 'Nhập liệu nhanh' để bắt đầu." />
+        </Card>
+      ) : (
+        <Row gutter={[14, 14]}>
+          {goals.map((goal) => {
           const pct = calcCompletionPercent(goal.actualValue, goal.targetValue);
           const color = getGoalStatusColor(pct);
           const badgeLabel =
@@ -241,7 +247,8 @@ export const Slide6Goals: React.FC<Slide6GoalsProps> = ({
             </Col>
           );
         })}
-      </Row>
+        </Row>
+      )}
 
       {/* Add / Edit Goal Modal */}
       <Modal

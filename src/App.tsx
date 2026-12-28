@@ -9,6 +9,7 @@ import {
   Layout,
   Menu,
   Popconfirm,
+  Select,
   Space,
   Tooltip,
   Typography,
@@ -16,17 +17,21 @@ import {
 } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { AnimatePresence, motion } from 'framer-motion';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   CalendarDays,
   CheckSquare,
   FileSpreadsheet,
   HeartHandshake,
+  LogIn,
+  LogOut,
   Menu as MenuIcon,
   Moon,
   MoreVertical,
   Presentation,
   Printer,
+  RefreshCw,
   RotateCcw,
   Settings,
   Sun,
@@ -36,7 +41,15 @@ import {
   Wallet,
 } from 'lucide-react';
 import { SLIDE_DEFINITIONS } from './data/mockData';
-import { fetchAttendanceMetrics } from './services/attendanceApi';
+import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
+import {
+  DIEM_DANH_WORKSPACES,
+  signInFirebaseGoogle,
+  signOutFirebase,
+  subscribeFirebaseAuth,
+  syncFromDiemDanhFirestore,
+  type DiemDanhWorkspaceId,
+} from './services/diemDanhFirebase';
 import { loadReportDataSync, reportStorage } from './services/storage';
 import type { ReportData } from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
@@ -96,6 +109,8 @@ const AppContent: React.FC<{
   const [apiConnected, setApiConnected] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(undefined);
   const [syncMessage, setSyncMessage] = useState<string | undefined>(undefined);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<DiemDanhWorkspaceId>('tan-phu');
 
   const touchStartX = useRef<number | null>(null);
 
@@ -103,36 +118,89 @@ const AppContent: React.FC<{
     reportStorage.save(data);
   }, [data]);
 
-  const handleSyncAttendance = useCallback(
-    async (silent = false) => {
-      setSyncingMetrics(true);
-      const result = await fetchAttendanceMetrics();
-      setSyncingMetrics(false);
+  useEffect(() => {
+    return subscribeFirebaseAuth((user) => {
+      setFirebaseUser(user);
+    });
+  }, []);
 
-      if (result.connected && result.metrics) {
-        setApiConnected(true);
-        setLastSyncedAt(result.syncedAt);
-        setSyncMessage(undefined);
-        if (result.metrics.length > 0) {
-          setData((prev) => ({ ...prev, metrics: result.metrics! }));
+  const handleSyncData = useCallback(
+    async (silent = false, targetWs: DiemDanhWorkspaceId = workspaceId) => {
+      setSyncingMetrics(true);
+      try {
+        if (firebaseUser) {
+          const payload = await syncFromDiemDanhFirestore(targetWs);
+          setApiConnected(true);
+          setLastSyncedAt(payload.syncedAt);
+          setSyncMessage(undefined);
+          setData((prev) => ({
+            ...prev,
+            members: payload.members,
+            metrics: payload.metrics,
+            careRecords: payload.careRecords,
+            careConfig: { ...prev.careConfig, weekLabel: payload.weekLabel },
+            events: prev.events.length > 0 ? prev.events : payload.activities,
+          }));
+          if (!silent) {
+            message.success(
+              `Đã đồng bộ ${payload.members.length} thành viên & ${payload.metrics.length} tháng số liệu từ app Điểm danh`,
+            );
+          }
+        } else if (getAttendanceApiUrl()) {
+          const result = await fetchAttendanceMetrics();
+          if (result.connected && result.metrics) {
+            setApiConnected(true);
+            setLastSyncedAt(result.syncedAt);
+            setSyncMessage(undefined);
+            setData((prev) => ({ ...prev, metrics: result.metrics! }));
+            if (!silent) message.success('Đã đồng bộ số liệu từ API điểm danh');
+          } else {
+            setApiConnected(false);
+            setSyncMessage(result.errorMessage || 'Chưa kết nối API điểm danh');
+            if (!silent) message.warning(result.errorMessage || 'Chưa kết nối API điểm danh');
+          }
+        } else {
+          setApiConnected(false);
+          setSyncMessage('Chưa đăng nhập Google để kết nối app Diem-danh-test');
+          if (!silent) {
+            message.info('Vui lòng đăng nhập Google để tải dữ liệu thật từ app Diem-danh-test');
+          }
         }
-        if (!silent) {
-          message.success('Đã đồng bộ số liệu từ App điểm danh');
-        }
-      } else {
+      } catch (err) {
         setApiConnected(false);
-        setSyncMessage(result.errorMessage || 'Chưa kết nối API điểm danh');
-        if (!silent) {
-          message.warning(result.errorMessage || 'Chưa kết nối API điểm danh');
-        }
+        const errMsg =
+          err instanceof Error && err.message.toLowerCase().includes('permission')
+            ? 'Tài khoản Google chưa được cấp quyền đọc dữ liệu trên app Diem-danh-test'
+            : 'Không thể đồng bộ dữ liệu từ Firebase Firestore';
+        setSyncMessage(errMsg);
+        if (!silent) message.error(errMsg);
+      } finally {
+        setSyncingMetrics(false);
       }
     },
-    [message],
+    [firebaseUser, workspaceId, message],
   );
 
   useEffect(() => {
-    void handleSyncAttendance(true);
-  }, [handleSyncAttendance]);
+    if (firebaseUser || getAttendanceApiUrl()) {
+      void handleSyncData(true, workspaceId);
+    }
+  }, [firebaseUser, workspaceId, handleSyncData]);
+
+  const handleSignInGoogle = async () => {
+    try {
+      await signInFirebaseGoogle();
+      message.success('Đăng nhập Google thành công! Đang đồng bộ dữ liệu...');
+    } catch {
+      message.error('Đăng nhập Google không thành công hoặc đã bị hủy');
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutFirebase();
+    setApiConnected(false);
+    message.info('Đã đăng xuất tài khoản Google');
+  };
 
   const enterPresentation = useCallback(() => {
     setPresentationOpen(true);
@@ -159,7 +227,7 @@ const AppContent: React.FC<{
   const handleResetData = async () => {
     const fresh = await reportStorage.reset();
     setData(fresh);
-    message.success('Đã khôi phục dữ liệu mẫu mặc định');
+    message.success('Đã xóa toàn bộ dữ liệu cục bộ');
   };
 
   const handleExportExcel = () => {
@@ -188,9 +256,11 @@ const AppContent: React.FC<{
             members={data.members}
             syncing={syncingMetrics}
             apiConnected={apiConnected}
+            needsAuth={!firebaseUser && !getAttendanceApiUrl()}
             lastSyncedAt={lastSyncedAt}
             syncMessage={syncMessage}
-            onSync={() => void handleSyncAttendance(false)}
+            onSync={() => void handleSyncData(false, workspaceId)}
+            onSignIn={() => void handleSignInGoogle()}
             isPresentation={isPresentation}
           />
         );
@@ -335,6 +405,41 @@ const AppContent: React.FC<{
                 gap: 6,
               }}
             >
+              {!siderCollapsed && (
+                <Select
+                  size="small"
+                  value={workspaceId}
+                  onChange={(val) => setWorkspaceId(val)}
+                  options={DIEM_DANH_WORKSPACES.map((w) => ({
+                    label: w.label,
+                    value: w.id,
+                  }))}
+                  style={{ width: '100%', marginBottom: 4 }}
+                />
+              )}
+              {firebaseUser ? (
+                <Button
+                  block
+                  size="small"
+                  icon={<LogOut size={14} />}
+                  onClick={() => void handleSignOut()}
+                  style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                >
+                  {!siderCollapsed && (firebaseUser.email?.split('@')[0] || 'Đăng xuất')}
+                </Button>
+              ) : (
+                <Button
+                  block
+                  type="primary"
+                  ghost
+                  size="small"
+                  icon={<LogIn size={14} />}
+                  onClick={() => void handleSignInGoogle()}
+                  style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                >
+                  {!siderCollapsed && 'Đăng nhập Google'}
+                </Button>
+              )}
               <Button
                 block
                 icon={<Settings size={15} />}
@@ -344,9 +449,9 @@ const AppContent: React.FC<{
                 {!siderCollapsed && 'Thông tin báo cáo'}
               </Button>
               <Popconfirm
-                title="Khôi phục dữ liệu mẫu ban đầu?"
-                description="Mọi chỉnh sửa hiện tại sẽ được đặt lại."
-                okText="Khôi phục"
+                title="Xóa toàn bộ dữ liệu cục bộ?"
+                description="Dữ liệu hiện tại trên trình duyệt sẽ được làm trống."
+                okText="Xóa"
                 cancelText="Hủy"
                 onConfirm={handleResetData}
               >
@@ -357,7 +462,7 @@ const AppContent: React.FC<{
                   icon={<RotateCcw size={15} />}
                   style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
                 >
-                  {!siderCollapsed && 'Đặt lại dữ liệu mẫu'}
+                  {!siderCollapsed && 'Xóa dữ liệu cục bộ'}
                 </Button>
               </Popconfirm>
             </div>
@@ -422,6 +527,17 @@ const AppContent: React.FC<{
               {!isMobile ? (
                 <>
                   <Button
+                    icon={<RefreshCw size={15} className={syncingMetrics ? 'animate-spin' : ''} />}
+                    loading={syncingMetrics}
+                    onClick={() =>
+                      firebaseUser
+                        ? void handleSyncData(false, workspaceId)
+                        : void handleSignInGoogle()
+                    }
+                  >
+                    {firebaseUser ? 'Đồng bộ dữ liệu' : 'Đăng nhập & Đồng bộ'}
+                  </Button>
+                  <Button
                     icon={<TableProperties size={16} />}
                     onClick={() => setQuickEntryOpen(true)}
                   >
@@ -438,6 +554,15 @@ const AppContent: React.FC<{
                 <Dropdown
                   menu={{
                     items: [
+                      {
+                        key: 'sync-data',
+                        icon: <RefreshCw size={15} />,
+                        label: firebaseUser ? 'Đồng bộ dữ liệu' : 'Đăng nhập Google & Đồng bộ',
+                        onClick: () =>
+                          firebaseUser
+                            ? void handleSyncData(false, workspaceId)
+                            : void handleSignInGoogle(),
+                      },
                       {
                         key: 'quick-entry',
                         icon: <TableProperties size={15} />,

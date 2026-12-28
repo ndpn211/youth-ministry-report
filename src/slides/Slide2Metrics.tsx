@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Col,
+  Empty,
   Row,
   Segmented,
   Space,
@@ -51,9 +52,11 @@ interface Slide2MetricsProps {
   members: Member[];
   syncing: boolean;
   apiConnected: boolean;
+  needsAuth?: boolean;
   lastSyncedAt?: string;
   syncMessage?: string;
   onSync: () => void;
+  onSignIn?: () => void;
   isPresentation?: boolean;
 }
 
@@ -84,9 +87,11 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   members,
   syncing,
   apiConnected,
+  needsAuth = false,
   lastSyncedAt,
   syncMessage,
   onSync,
+  onSignIn,
   isPresentation = false,
 }) => {
   const [viewMode, setViewMode] = useState<'month' | 'quarter' | 'year'>('month');
@@ -288,7 +293,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               icon={<Wifi size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
               style={{ borderRadius: 999, padding: '3px 12px' }}
             >
-              Đã đồng bộ tự động từ App điểm danh (Chế độ chỉ đọc)
+              Đã đồng bộ dữ liệu thật từ app Điểm danh (Chế độ chỉ đọc)
               {lastSyncedAt ? ` • Cập nhật lúc ${lastSyncedAt}` : ''}
             </Tag>
           ) : (
@@ -297,16 +302,51 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               showIcon
               icon={<CloudOff size={16} />}
               style={{ borderRadius: 12, padding: '6px 12px' }}
+              action={
+                needsAuth && onSignIn ? (
+                  <Button size="small" type="primary" onClick={onSignIn}>
+                    Đăng nhập Google
+                  </Button>
+                ) : undefined
+              }
               message={
                 <span style={{ fontSize: 12.5 }}>
-                  <strong>{syncMessage || 'Chưa kết nối API điểm danh'}</strong> — Đang hiển thị
-                  dữ liệu cache / mẫu gần nhất (đã lọc ≤ 35 tuổi).
+                  <strong>{syncMessage || 'Chưa đồng bộ dữ liệu từ app Điểm danh'}</strong>
+                  {needsAuth
+                    ? ' — Đăng nhập bằng tài khoản Google có quyền trong Diem-danh-test để tải dữ liệu thật.'
+                    : ' — Bấm "Đồng bộ số liệu" để tải dữ liệu mới nhất.'}
                 </span>
               }
             />
           )}
         </div>
       )}
+
+      {metrics.length === 0 && youthMembers.length === 0 ? (
+        <Card className="ministry-card" styles={{ body: { padding: 48 } }}>
+          <Empty
+            description={
+              <span>
+                Chưa có dữ liệu điểm danh thật (≤ 35 tuổi).{' '}
+                {needsAuth
+                  ? 'Hãy đăng nhập Google ở nút bên trên để đồng bộ trực tiếp từ app Diem-danh-test.'
+                  : 'Hãy bấm "Đồng bộ số liệu" để tải dữ liệu từ app Diem-danh-test.'}
+              </span>
+            }
+          >
+            {needsAuth && onSignIn ? (
+              <Button type="primary" onClick={onSignIn}>
+                Đăng nhập Google & Đồng bộ
+              </Button>
+            ) : (
+              <Button type="primary" loading={syncing} onClick={onSync}>
+                Đồng bộ dữ liệu ngay
+              </Button>
+            )}
+          </Empty>
+        </Card>
+      ) : (
+        <>
 
       {/* 4 Core KPI Cards */}
       <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
@@ -626,6 +666,8 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
           </Col>
         )}
       </Row>
+        </>
+      )}
     </div>
   );
 };
