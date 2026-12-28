@@ -141,11 +141,9 @@ export interface ReportData {
 export type SlideKey =
   | 'danh-sach'
   | 'so-lieu'
-  | 'su-kien'
-  | 'phoi-hop'
+  | 'hoat-dong-phoi-hop'
   | 'tai-chinh'
-  | 'muc-tieu'
-  | 'cham-soc';
+  | 'muc-tieu';
 
 export interface SlideDefinition {
   key: SlideKey;

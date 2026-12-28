@@ -95,8 +95,10 @@ export function exportReportToExcel(data: ReportData): void {
   XLSX.utils.book_append_sheet(wb, ws3, 'Su_Kien');
 
   // 4. Phoi_Hop
+  const eventFreqMap = new Map(data.events.map((e) => [e.id, e.frequency]));
   const sheet4Rows = data.tasks.map((t, idx) => ({
     STT: idx + 1,
+    'Chu kỳ': eventFreqMap.get(t.eventId) || '',
     'Sự kiện liên kết': eventTitleMap.get(t.eventId) || t.eventId,
     'Đầu việc phối hợp': t.title,
     'Ban phụ trách': t.department,
@@ -109,6 +111,7 @@ export function exportReportToExcel(data: ReportData): void {
   const ws4 = XLSX.utils.json_to_sheet(sheet4Rows);
   ws4['!cols'] = [
     { wch: 5 },
+    { wch: 12 },
     { wch: 34 },
     { wch: 38 },
     { wch: 22 },

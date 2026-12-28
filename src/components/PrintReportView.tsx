@@ -158,77 +158,61 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
         })()}
       </div>
 
-      {/* Slide 3: Sự kiện năm */}
+      {/* Slide 3: Hoạt động & Phối hợp xử lý */}
       <div className="print-slide-page">
         {renderPageHeader(2)}
         <table className="print-table">
           <thead>
             <tr>
-              <th>Chu kỳ</th>
-              <th>Tên sự kiện</th>
-              <th>Thời gian</th>
-              <th>Địa điểm</th>
-              <th>Phụ trách</th>
-              <th>Dự kiến</th>
-              <th>Trạng thái</th>
+              <th style={{ width: '9%' }}>Chu kỳ</th>
+              <th style={{ width: '31%' }}>Hoạt động / Sự kiện</th>
+              <th style={{ width: '20%' }}>Thời gian & Địa điểm</th>
+              <th style={{ width: '40%' }}>Đầu việc Phối hợp xử lý</th>
             </tr>
           </thead>
           <tbody>
-            {data.events.map((e) => (
-              <tr key={e.id}>
-                <td>
-                  <strong>{e.frequency}</strong>
-                  <div style={{ fontSize: 10, color: '#475569' }}>{e.quarter}</div>
-                </td>
-                <td>
-                  <strong>{e.title}</strong>
-                  <div style={{ fontSize: 10, color: '#475569' }}>{e.description}</div>
-                </td>
-                <td>{e.dateRange}</td>
-                <td>{e.location}</td>
-                <td>{e.leadPerson}</td>
-                <td>{e.expectedParticipants}</td>
-                <td>{e.status}</td>
-              </tr>
-            ))}
+            {data.events.map((e) => {
+              const linkedTasks = data.tasks.filter((t) => t.eventId === e.id);
+              return (
+                <tr key={e.id}>
+                  <td>
+                    <strong>{e.frequency}</strong>
+                    <div style={{ fontSize: 10, color: '#475569' }}>{e.quarter}</div>
+                  </td>
+                  <td>
+                    <strong>{e.title}</strong>
+                    <div style={{ fontSize: 10, color: '#475569' }}>
+                      Phụ trách: {e.leadPerson} • {e.status}
+                    </div>
+                  </td>
+                  <td>
+                    <div>{e.dateRange}</div>
+                    <div style={{ fontSize: 10, color: '#475569' }}>{e.location}</div>
+                  </td>
+                  <td>
+                    {linkedTasks.length === 0 ? (
+                      <span style={{ color: '#64748b' }}>Chưa có đầu việc</span>
+                    ) : (
+                      <ul style={{ margin: 0, paddingLeft: 14 }}>
+                        {linkedTasks.map((t) => (
+                          <li key={t.id}>
+                            <strong>[{t.department}]</strong> {t.title} — {t.assignee} ({t.status}, hạn{' '}
+                            {t.deadline})
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {/* Slide 4: Phối hợp xử lý */}
+      {/* Slide 4: Tài chính */}
       <div className="print-slide-page">
         {renderPageHeader(3)}
-        <table className="print-table">
-          <thead>
-            <tr>
-              <th>STT</th>
-              <th>Sự kiện liên kết</th>
-              <th>Đầu việc phối hợp</th>
-              <th>Ban phụ trách</th>
-              <th>Người thực hiện</th>
-              <th>Hạn chót</th>
-              <th>Trạng thái</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.tasks.map((t, idx) => (
-              <tr key={t.id}>
-                <td>{idx + 1}</td>
-                <td>{eventTitleMap.get(t.eventId) || t.eventId}</td>
-                <td>{t.title}</td>
-                <td>{t.department}</td>
-                <td>{t.assignee}</td>
-                <td>{t.deadline}</td>
-                <td>{t.status}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Slide 5: Tài chính */}
-      <div className="print-slide-page">
-        {renderPageHeader(4)}
         <div
           style={{
             display: 'grid',
@@ -290,9 +274,9 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
         </table>
       </div>
 
-      {/* Slide 6: Mục tiêu & Kết quả */}
+      {/* Slide 5: Mục tiêu & Kết quả */}
       <div className="print-slide-page">
-        {renderPageHeader(5)}
+        {renderPageHeader(4)}
         <table className="print-table">
           <thead>
             <tr>
@@ -329,63 +313,6 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
                     </strong>
                   </td>
                   <td>{g.note || ''}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Slide 7: Chăm sóc & Sinh hoạt Tuần */}
-      <div className="print-slide-page">
-        {renderPageHeader(6)}
-        <div style={{ marginBottom: 8, fontSize: 12, fontWeight: 600 }}>
-          {data.careConfig.weekLabel} • Tiêu chí thưởng: Đạt ≥{' '}
-          {data.careConfig.minPracticesForReward}/7 nội dung ({data.careConfig.rewardTitle})
-        </div>
-        <table className="print-table">
-          <thead>
-            <tr>
-              <th>STT</th>
-              <th>Sinh viên</th>
-              <th>Người chăm sóc</th>
-              <th>Cầu nguyện</th>
-              <th>Phúc âm</th>
-              <th>Tư gia</th>
-              <th>Tổ nhỏ</th>
-              <th>Bàn Chúa</th>
-              <th>Tiên tri</th>
-              <th>NC Sự Sống</th>
-              <th>Đạt / Thưởng</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.careRecords.map((rec, idx) => {
-              const memberMap = new Map(data.members.map((m) => [m.id, m.fullName]));
-              const score = Object.values(rec.practices).filter(Boolean).length;
-              const eligible = score >= data.careConfig.minPracticesForReward;
-              return (
-                <tr key={rec.id}>
-                  <td>{idx + 1}</td>
-                  <td>{memberMap.get(rec.studentId) || rec.studentId}</td>
-                  <td>
-                    {rec.caretakerId ? (
-                      memberMap.get(rec.caretakerId) || rec.caretakerId
-                    ) : (
-                      <strong style={{ color: '#ef4444' }}>Chưa được chăm sóc</strong>
-                    )}
-                  </td>
-                  <td>{rec.practices.cauNguyen ? '✓' : '—'}</td>
-                  <td>{rec.practices.phucAm ? '✓' : '—'}</td>
-                  <td>{rec.practices.tuGia ? '✓' : '—'}</td>
-                  <td>{rec.practices.toNho ? '✓' : '—'}</td>
-                  <td>{rec.practices.banChua ? '✓' : '—'}</td>
-                  <td>{rec.practices.noiTienTri ? '✓' : '—'}</td>
-                  <td>{rec.practices.nghienCuuSuSong ? '✓' : '—'}</td>
-                  <td>
-                    <strong>{score}/7</strong>
-                    {eligible ? ' • Đạt thưởng' : ''}
-                  </td>
                 </tr>
               );
             })}

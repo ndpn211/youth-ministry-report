@@ -395,7 +395,7 @@ export const Slide7Care: React.FC<Slide7CareProps> = ({
   return (
     <div>
       <SlideHeader
-        slide={SLIDE_DEFINITIONS[6]}
+        slide={SLIDE_DEFINITIONS[0]}
         isPresentation={isPresentation}
         extra={
           <Space wrap>

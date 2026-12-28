@@ -114,7 +114,7 @@ export const Slide5Finance: React.FC<Slide5FinanceProps> = ({
   return (
     <div>
       <SlideHeader
-        slide={SLIDE_DEFINITIONS[4]}
+        slide={SLIDE_DEFINITIONS[3]}
         isPresentation={isPresentation}
         extra={
           <Space wrap>

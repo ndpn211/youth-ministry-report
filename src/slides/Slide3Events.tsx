@@ -14,7 +14,6 @@ import {
   Modal,
   Popconfirm,
   Row,
-  Segmented,
   Select,
   Space,
   Statistic,
@@ -25,18 +24,18 @@ import {
 } from 'antd';
 import {
   Calendar,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Compass,
   Edit2,
   MapPin,
   Plus,
-  Repeat,
   Trash2,
   User,
   Wallet,
 } from 'lucide-react';
-import { EVENT_FREQUENCIES, SLIDE_DEFINITIONS } from '../data/mockData';
+import { DEPARTMENTS, EVENT_FREQUENCIES, SLIDE_DEFINITIONS } from '../data/mockData';
 import type {
   BudgetItem,
   CoordinationTask,
@@ -44,6 +43,8 @@ import type {
   EventQuarter,
   EventStatus,
   MinistryEvent,
+  TaskPriority,
+  TaskStatus,
 } from '../types/report';
 import { SlideHeader } from '../components/SlideHeader';
 import { createId, formatVND } from '../utils/format';
@@ -54,11 +55,15 @@ interface Slide3EventsProps {
   events: MinistryEvent[];
   tasks: CoordinationTask[];
   budgets: BudgetItem[];
-  onChange: (events: MinistryEvent[]) => void;
+  onChangeEvents: (events: MinistryEvent[]) => void;
+  onChangeTasks: (tasks: CoordinationTask[]) => void;
   isPresentation?: boolean;
 }
 
+type CycleTabKey = 'ALL' | 'QUARTER' | 'MONTH' | 'WEEK';
+
 const QUARTERS: EventQuarter[] = ['Quý I', 'Quý II', 'Quý III', 'Quý IV'];
+const TASK_STATUSES: TaskStatus[] = ['Chờ xử lý', 'Đang thực hiện', 'Hoàn thành'];
 
 const EVENT_STATUS_COLOR: Record<EventStatus, string> = {
   'Đã hoàn thành': 'success',
@@ -66,62 +71,93 @@ const EVENT_STATUS_COLOR: Record<EventStatus, string> = {
   'Kế hoạch': 'default',
 };
 
-const FREQUENCY_META: Record<
-  EventFrequency,
-  { label: string; badge: string; color: string }
-> = {
-  Tuần: { label: '1. Sinh hoạt Tuần', badge: 'Tối Thứ 5 & Thứ 7', color: 'blue' },
-  Tháng: { label: '2. Sinh hoạt Tháng / 2 Tháng', badge: 'Hòa lẫn & Tiệc Phúc Âm', color: 'cyan' },
-  Quý: { label: '3. Sinh hoạt Quý', badge: 'Phòng nhóm xa', color: 'purple' },
-  'Nửa năm': { label: '4. Nửa năm (6 tháng)', badge: 'Đi hòa lẫn xa', color: 'orange' },
-  '1 năm': { label: '5. Sự kiện 1 năm', badge: 'Tất Niên khu vực', color: 'green' },
+const TASK_STATUS_COLOR: Record<TaskStatus, string> = {
+  'Chờ xử lý': 'default',
+  'Đang thực hiện': 'processing',
+  'Hoàn thành': 'success',
+};
+
+const PRIORITY_COLOR: Record<TaskPriority, string> = {
+  Cao: 'red',
+  'Trung bình': 'orange',
+  Thấp: 'blue',
+};
+
+const FREQUENCY_COLOR: Record<EventFrequency, string> = {
+  Tuần: 'blue',
+  Tháng: 'cyan',
+  Quý: 'purple',
+  'Nửa năm': 'orange',
+  '1 năm': 'green',
 };
 
 export const Slide3Events: React.FC<Slide3EventsProps> = ({
   events,
   tasks,
   budgets,
-  onChange,
+  onChangeEvents,
+  onChangeTasks,
   isPresentation = false,
 }) => {
-  const [freqFilter, setFreqFilter] = useState<'ALL' | EventFrequency>('ALL');
-  const [selectedEvent, setSelectedEvent] = useState<MinistryEvent | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<CycleTabKey>('ALL');
+  const [deptFilter, setDeptFilter] = useState<string>('ALL');
+  const [drawerEvent, setDrawerEvent] = useState<MinistryEvent | null>(null);
+
+  // Event Add/Edit Modal
+  const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<MinistryEvent | null>(null);
-  const [form] = Form.useForm<
+  const [eventForm] = Form.useForm<
     Omit<MinistryEvent, 'id' | 'objectives'> & { objectivesText: string }
   >();
 
-  const displayedFrequencies = useMemo(
-    () => (freqFilter === 'ALL' ? EVENT_FREQUENCIES : [freqFilter]),
-    [freqFilter],
-  );
+  // Task Add/Edit Modal
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<CoordinationTask | null>(null);
+  const [taskForm] = Form.useForm<Omit<CoordinationTask, 'id'>>();
 
-  const openAddModal = () => {
+  // Tab counts
+  const tabCounts = useMemo(() => {
+    return {
+      ALL: events.length,
+      QUARTER: events.filter((e) => e.frequency === 'Quý' || e.frequency === 'Nửa năm').length,
+      MONTH: events.filter((e) => e.frequency === 'Tháng').length,
+      WEEK: events.filter((e) => e.frequency === 'Tuần').length,
+    };
+  }, [events]);
+
+  // Event CRUD
+  const openAddEventModal = () => {
     setEditingEvent(null);
-    form.resetFields();
-    form.setFieldsValue({
-      frequency: freqFilter === 'ALL' ? 'Tuần' : freqFilter,
+    eventForm.resetFields();
+    const defaultFreq: EventFrequency =
+      activeTab === 'WEEK'
+        ? 'Tuần'
+        : activeTab === 'MONTH'
+        ? 'Tháng'
+        : activeTab === 'QUARTER'
+        ? 'Quý'
+        : '1 năm';
+    eventForm.setFieldsValue({
+      frequency: defaultFreq,
       quarter: 'Quý I',
       month: 1,
       status: 'Kế hoạch',
       expectedParticipants: 60,
     });
-    setModalOpen(true);
+    setEventModalOpen(true);
   };
 
-  const openEditModal = (evt: MinistryEvent, e?: React.MouseEvent) => {
-    e?.stopPropagation();
+  const openEditEventModal = (evt: MinistryEvent) => {
     setEditingEvent(evt);
-    form.setFieldsValue({
+    eventForm.setFieldsValue({
       ...evt,
       objectivesText: evt.objectives.join('\n'),
     });
-    setModalOpen(true);
+    setEventModalOpen(true);
   };
 
-  const handleSave = async () => {
-    const values = await form.validateFields();
+  const handleSaveEvent = async () => {
+    const values = await eventForm.validateFields();
     const objectives = (values.objectivesText || '')
       .split('\n')
       .map((s) => s.trim())
@@ -143,38 +179,376 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
 
     if (editingEvent) {
       const updated = { ...editingEvent, ...payload };
-      onChange(events.map((ev) => (ev.id === editingEvent.id ? updated : ev)));
-      if (selectedEvent?.id === editingEvent.id) {
-        setSelectedEvent(updated);
-      }
+      onChangeEvents(events.map((ev) => (ev.id === editingEvent.id ? updated : ev)));
+      if (drawerEvent?.id === editingEvent.id) setDrawerEvent(updated);
     } else {
-      onChange([...events, { id: createId('evt'), ...payload }]);
+      onChangeEvents([...events, { id: createId('evt'), ...payload }]);
     }
-    setModalOpen(false);
+    setEventModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
-    onChange(events.filter((ev) => ev.id !== id));
-    if (selectedEvent?.id === id) {
-      setSelectedEvent(null);
-    }
+  const handleDeleteEvent = (id: string) => {
+    onChangeEvents(events.filter((ev) => ev.id !== id));
+    if (drawerEvent?.id === id) setDrawerEvent(null);
   };
 
-  const selectedEventTasks = useMemo(
-    () => (selectedEvent ? tasks.filter((t) => t.eventId === selectedEvent.id) : []),
-    [selectedEvent, tasks],
-  );
+  // Task CRUD
+  const openAddTaskModal = (defaultEventId?: string) => {
+    setEditingTask(null);
+    taskForm.resetFields();
+    taskForm.setFieldsValue({
+      eventId: defaultEventId || events[0]?.id || '',
+      department: deptFilter !== 'ALL' ? deptFilter : DEPARTMENTS[0],
+      status: 'Chờ xử lý',
+      priority: 'Trung bình',
+      deadline: new Date().toISOString().slice(0, 10),
+    });
+    setTaskModalOpen(true);
+  };
 
-  const selectedEventBudgets = useMemo(
-    () => (selectedEvent ? budgets.filter((b) => b.eventId === selectedEvent.id) : []),
-    [selectedEvent, budgets],
-  );
+  const openEditTaskModal = (task: CoordinationTask) => {
+    setEditingTask(task);
+    taskForm.setFieldsValue(task);
+    setTaskModalOpen(true);
+  };
 
-  const selectedBudgetTotals = useMemo(() => {
-    const est = selectedEventBudgets.reduce((s, b) => s + b.estimatedAmount, 0);
-    const act = selectedEventBudgets.reduce((s, b) => s + b.actualAmount, 0);
+  const handleSaveTask = async () => {
+    const values = await taskForm.validateFields();
+    if (editingTask) {
+      onChangeTasks(
+        tasks.map((t) => (t.id === editingTask.id ? { ...editingTask, ...values } : t)),
+      );
+    } else {
+      onChangeTasks([{ id: createId('tsk'), ...values }, ...tasks]);
+    }
+    setTaskModalOpen(false);
+  };
+
+  const handleTaskStatusChange = (taskId: string, newStatus: TaskStatus) => {
+    onChangeTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
+  };
+
+  const handleDeleteTask = (id: string) => {
+    onChangeTasks(tasks.filter((t) => t.id !== id));
+  };
+
+  // Filtered events for current tab
+  const filteredEvents = useMemo(() => {
+    if (activeTab === 'ALL') return events;
+    if (activeTab === 'QUARTER') {
+      return events.filter((e) => e.frequency === 'Quý' || e.frequency === 'Nửa năm');
+    }
+    if (activeTab === 'MONTH') {
+      return [...events]
+        .filter((e) => e.frequency === 'Tháng')
+        .sort((a, b) => a.month - b.month);
+    }
+    return events.filter((e) => e.frequency === 'Tuần');
+  }, [events, activeTab]);
+
+  // Helper to render one Event + its linked Coordination Tasks side-by-side
+  const renderEventWithTasks = (evt: MinistryEvent) => {
+    const eventTasks = tasks.filter(
+      (t) =>
+        t.eventId === evt.id && (deptFilter === 'ALL' || t.department === deptFilter),
+    );
+    const doneCount = eventTasks.filter((t) => t.status === 'Hoàn thành').length;
+    const eventBudgetEst = budgets
+      .filter((b) => b.eventId === evt.id)
+      .reduce((s, b) => s + b.estimatedAmount, 0);
+
+    return (
+      <Card
+        key={evt.id}
+        className="ministry-card"
+        styles={{ body: { padding: 16 } }}
+        style={{ marginBottom: 14 }}
+      >
+        <Row gutter={[18, 14]} align="stretch">
+          {/* Left: Event Info */}
+          <Col xs={24} lg={10}>
+            <div
+              style={{
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                paddingRight: 8,
+                borderRight: '1px dashed var(--border-subtle)',
+              }}
+            >
+              <div>
+                <Space size={6} wrap style={{ marginBottom: 8 }}>
+                  <Tag color={FREQUENCY_COLOR[evt.frequency]} style={{ borderRadius: 6, margin: 0 }}>
+                    {evt.frequency}
+                  </Tag>
+                  <Tag style={{ borderRadius: 6, margin: 0 }}>
+                    {evt.quarter} • T{evt.month}
+                  </Tag>
+                  <Tag color={EVENT_STATUS_COLOR[evt.status]} style={{ borderRadius: 999, margin: 0 }}>
+                    {evt.status}
+                  </Tag>
+                </Space>
+
+                <div
+                  style={{ fontWeight: 700, fontSize: 15.5, marginBottom: 8, cursor: 'pointer' }}
+                  onClick={() => setDrawerEvent(evt)}
+                >
+                  {evt.title}
+                </div>
+
+                <Space direction="vertical" size={4} style={{ width: '100%', fontSize: 12.5 }}>
+                  <Text type="secondary">
+                    <Calendar size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                    {evt.dateRange}
+                  </Text>
+                  <Text type="secondary">
+                    <MapPin size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                    {evt.location}
+                  </Text>
+                  <Text type="secondary">
+                    <User size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                    Phụ trách: <Text strong>{evt.leadPerson}</Text> • Dự kiến{' '}
+                    {evt.expectedParticipants} người
+                  </Text>
+                </Space>
+
+                {evt.description && (
+                  <Paragraph
+                    type="secondary"
+                    ellipsis={{ rows: 2 }}
+                    style={{ fontSize: 12.5, marginTop: 8, marginBottom: 0 }}
+                  >
+                    {evt.description}
+                  </Paragraph>
+                )}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: 12,
+                  paddingTop: 8,
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                <Space size={8}>
+                  <Button size="small" type="link" onClick={() => setDrawerEvent(evt)} style={{ padding: 0 }}>
+                    Chi tiết & Kinh phí
+                    {eventBudgetEst > 0 ? ` (${(eventBudgetEst / 1_000_000).toFixed(1)}tr)` : ''}
+                  </Button>
+                </Space>
+                {!isPresentation && (
+                  <Space size={4}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<Edit2 size={14} />}
+                      onClick={() => openEditEventModal(evt)}
+                    />
+                    <Popconfirm
+                      title="Xóa hoạt động này?"
+                      okText="Xóa"
+                      cancelText="Hủy"
+                      onConfirm={() => handleDeleteEvent(evt.id)}
+                    >
+                      <Button type="text" size="small" danger icon={<Trash2 size={14} />} />
+                    </Popconfirm>
+                  </Space>
+                )}
+              </div>
+            </div>
+          </Col>
+
+          {/* Right: Linked Coordination Tasks */}
+          <Col xs={24} lg={14}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <Space size={8}>
+                <ClipboardList size={15} color="#2563eb" />
+                <Text strong style={{ fontSize: 13.5 }}>
+                  Phối hợp xử lý ({doneCount}/{eventTasks.length} hoàn thành)
+                </Text>
+              </Space>
+              {!isPresentation && (
+                <Button
+                  size="small"
+                  type="dashed"
+                  icon={<Plus size={13} />}
+                  onClick={() => openAddTaskModal(evt.id)}
+                >
+                  Thêm đầu việc
+                </Button>
+              )}
+            </div>
+
+            {eventTasks.length === 0 ? (
+              <div
+                style={{
+                  padding: '18px 12px',
+                  borderRadius: 12,
+                  background: 'var(--surface-subtle)',
+                  textAlign: 'center',
+                }}
+              >
+                <Text type="secondary" style={{ fontSize: 12.5 }}>
+                  {deptFilter === 'ALL'
+                    ? 'Chưa có đầu việc phối hợp nào cho hoạt động này.'
+                    : `Không có đầu việc của ban "${deptFilter}".`}
+                </Text>
+              </div>
+            ) : (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                {eventTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      border: '1px solid var(--border-subtle)',
+                      background: 'var(--surface-subtle)',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ flex: '1 1 240px' }}>
+                      <Space size={6} wrap style={{ marginBottom: 4 }}>
+                        <Tag color="blue" style={{ borderRadius: 6, margin: 0, fontSize: 11 }}>
+                          {task.department}
+                        </Tag>
+                        <Tag
+                          color={PRIORITY_COLOR[task.priority]}
+                          style={{ borderRadius: 999, margin: 0, fontSize: 11 }}
+                        >
+                          {task.priority}
+                        </Tag>
+                      </Space>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{task.title}</div>
+                      <Space size={12} style={{ marginTop: 3, fontSize: 11.5 }}>
+                        <Text type="secondary">
+                          <User size={11} style={{ marginRight: 3, verticalAlign: 'middle' }} />
+                          {task.assignee || 'Chưa phân công'}
+                        </Text>
+                        <Text type="secondary">
+                          <CalendarClock
+                            size={11}
+                            style={{ marginRight: 3, verticalAlign: 'middle' }}
+                          />
+                          Hạn: {task.deadline}
+                        </Text>
+                      </Space>
+                    </div>
+
+                    <Space size={4}>
+                      {isPresentation ? (
+                        <Tag color={TASK_STATUS_COLOR[task.status]} style={{ borderRadius: 999 }}>
+                          {task.status}
+                        </Tag>
+                      ) : (
+                        <>
+                          <Select
+                            size="small"
+                            value={task.status}
+                            onChange={(val) => handleTaskStatusChange(task.id, val)}
+                            options={TASK_STATUSES.map((s) => ({ label: s, value: s }))}
+                            style={{ width: 128 }}
+                          />
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<Edit2 size={13} />}
+                            onClick={() => openEditTaskModal(task)}
+                          />
+                          <Popconfirm
+                            title="Xóa đầu việc này?"
+                            okText="Xóa"
+                            cancelText="Hủy"
+                            onConfirm={() => handleDeleteTask(task.id)}
+                          >
+                            <Button
+                              type="text"
+                              size="small"
+                              danger
+                              icon={<Trash2 size={13} />}
+                            />
+                          </Popconfirm>
+                        </>
+                      )}
+                    </Space>
+                  </div>
+                ))}
+              </Space>
+            )}
+          </Col>
+        </Row>
+      </Card>
+    );
+  };
+
+  // Drawer linked data
+  const drawerTasks = useMemo(
+    () => (drawerEvent ? tasks.filter((t) => t.eventId === drawerEvent.id) : []),
+    [drawerEvent, tasks],
+  );
+  const drawerBudgets = useMemo(
+    () => (drawerEvent ? budgets.filter((b) => b.eventId === drawerEvent.id) : []),
+    [drawerEvent, budgets],
+  );
+  const drawerBudgetTotals = useMemo(() => {
+    const est = drawerBudgets.reduce((s, b) => s + b.estimatedAmount, 0);
+    const act = drawerBudgets.reduce((s, b) => s + b.actualAmount, 0);
     return { est, act, diff: est - act };
-  }, [selectedEventBudgets]);
+  }, [drawerBudgets]);
+
+  const tabItems = [
+    {
+      key: 'ALL',
+      label: (
+        <Space size={6}>
+          <span>Tất cả / Năm</span>
+          {tabCounts.ALL > 0 && <Badge count={tabCounts.ALL} color="#2563eb" />}
+        </Space>
+      ),
+    },
+    {
+      key: 'QUARTER',
+      label: (
+        <Space size={6}>
+          <span>Quý</span>
+          {tabCounts.QUARTER > 0 && <Badge count={tabCounts.QUARTER} color="#7c3aed" />}
+        </Space>
+      ),
+    },
+    {
+      key: 'MONTH',
+      label: (
+        <Space size={6}>
+          <span>Tháng</span>
+          {tabCounts.MONTH > 0 && <Badge count={tabCounts.MONTH} color="#0891b2" />}
+        </Space>
+      ),
+    },
+    {
+      key: 'WEEK',
+      label: (
+        <Space size={6}>
+          <span>Tuần</span>
+          {tabCounts.WEEK > 0 && <Badge count={tabCounts.WEEK} color="#10b981" />}
+        </Space>
+      ),
+    },
+  ];
 
   return (
     <div>
@@ -183,202 +557,88 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
         isPresentation={isPresentation}
         extra={
           <Space wrap>
-            <Segmented
-              value={freqFilter}
-              onChange={(v) => setFreqFilter(v as 'ALL' | EventFrequency)}
+            <Select
+              style={{ minWidth: 190 }}
+              value={deptFilter}
+              onChange={setDeptFilter}
               options={[
-                { label: 'Tất cả', value: 'ALL' },
-                ...EVENT_FREQUENCIES.map((f) => ({ label: f, value: f })),
+                { label: 'Tất cả Ban phụ trách', value: 'ALL' },
+                ...DEPARTMENTS.map((d) => ({ label: d, value: d })),
               ]}
             />
             {!isPresentation && (
-              <Button type="primary" icon={<Plus size={16} />} onClick={openAddModal}>
-                Thêm sự kiện
-              </Button>
+              <>
+                <Button icon={<Plus size={15} />} onClick={() => openAddTaskModal()}>
+                  Thêm đầu việc
+                </Button>
+                <Button type="primary" icon={<Plus size={16} />} onClick={openAddEventModal}>
+                  Thêm hoạt động
+                </Button>
+              </>
             )}
           </Space>
         }
       />
 
-      <Row gutter={[14, 14]}>
-        {displayedFrequencies.map((freq) => {
-          const freqEvents = events.filter((e) => e.frequency === freq);
-          const meta = FREQUENCY_META[freq];
+      <Card className="ministry-card" styles={{ body: { padding: '4px 16px 12px' } }} style={{ marginBottom: 14 }}>
+        <Tabs
+          activeKey={activeTab}
+          onChange={(k) => setActiveTab(k as CycleTabKey)}
+          items={tabItems}
+          style={{ marginBottom: 0 }}
+        />
+      </Card>
 
-          return (
-            <Col
-              xs={24}
-              md={freqFilter === 'ALL' ? 12 : 24}
-              xl={freqFilter === 'ALL' ? 8 : 24}
-              key={freq}
-            >
-              <Card
-                className="ministry-card"
-                title={
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 8,
-                    }}
-                  >
-                    <Space size={6}>
-                      <Repeat size={15} />
-                      <span style={{ fontWeight: 700, fontSize: 14 }}>{meta.label}</span>
-                    </Space>
-                    <Tag color={meta.color} style={{ borderRadius: 999, margin: 0, fontSize: 11 }}>
-                      {meta.badge}
-                    </Tag>
-                  </div>
-                }
-                styles={{ body: { padding: 12 } }}
-                style={{ height: '100%' }}
-              >
-                {freqEvents.length === 0 ? (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="Chưa có sự kiện"
-                  />
-                ) : (
-                  <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                    {freqEvents.map((evt) => {
-                      const taskCount = tasks.filter((t) => t.eventId === evt.id).length;
-                      const budgetEst = budgets
-                        .filter((b) => b.eventId === evt.id)
-                        .reduce((s, b) => s + b.estimatedAmount, 0);
+      {filteredEvents.length === 0 ? (
+        <Card className="ministry-card" styles={{ body: { padding: 40 } }}>
+          <Empty description="Chưa có hoạt động hoặc đầu việc phối hợp nào trong mục này.">
+            {!isPresentation && (
+              <Button type="primary" icon={<Plus size={15} />} onClick={openAddEventModal}>
+                Thêm hoạt động đầu tiên
+              </Button>
+            )}
+          </Empty>
+        </Card>
+      ) : activeTab === 'QUARTER' ? (
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          {QUARTERS.map((q) => {
+            const qEvents = filteredEvents.filter((e) => e.quarter === q);
+            if (qEvents.length === 0) return null;
+            return (
+              <div key={q}>
+                <Tag color="purple" style={{ borderRadius: 999, fontWeight: 700, marginBottom: 8 }}>
+                  {q} ({qEvents.length} hoạt động)
+                </Tag>
+                {qEvents.map(renderEventWithTasks)}
+              </div>
+            );
+          })}
+        </Space>
+      ) : (
+        <div>{filteredEvents.map(renderEventWithTasks)}</div>
+      )}
 
-                      return (
-                        <Card
-                          key={evt.id}
-                          hoverable
-                          size="small"
-                          onClick={() => setSelectedEvent(evt)}
-                          style={{
-                            borderRadius: 12,
-                            border: '1px solid var(--border-subtle)',
-                            background: 'var(--surface-subtle)',
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              marginBottom: 6,
-                            }}
-                          >
-                            <Tag color={meta.color} style={{ borderRadius: 6, margin: 0 }}>
-                              {evt.frequency}
-                            </Tag>
-                            <Tag
-                              color={EVENT_STATUS_COLOR[evt.status]}
-                              style={{ borderRadius: 999, margin: 0, fontSize: 11 }}
-                            >
-                              {evt.status}
-                            </Tag>
-                          </div>
-
-                          <div
-                            style={{
-                              fontWeight: 700,
-                              fontSize: 14,
-                              lineHeight: 1.35,
-                              marginBottom: 8,
-                            }}
-                          >
-                            {evt.title}
-                          </div>
-
-                          <Space direction="vertical" size={3} style={{ width: '100%', fontSize: 12 }}>
-                            <Text type="secondary">
-                              <Calendar size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />
-                              {evt.dateRange}
-                            </Text>
-                            <Text type="secondary" ellipsis>
-                              <MapPin size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />
-                              {evt.location}
-                            </Text>
-                          </Space>
-
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              marginTop: 10,
-                              paddingTop: 8,
-                              borderTop: '1px dashed var(--border-subtle)',
-                              fontSize: 12,
-                            }}
-                          >
-                            <Space size={8}>
-                              <Badge count={taskCount} size="small" color="#2563eb">
-                                <Tag style={{ margin: 0, fontSize: 11 }}>Đầu việc</Tag>
-                              </Badge>
-                              {budgetEst > 0 && (
-                                <Text type="secondary" style={{ fontSize: 11 }}>
-                                  {(budgetEst / 1_000_000).toFixed(1)}tr
-                                </Text>
-                              )}
-                            </Space>
-
-                            {!isPresentation && (
-                              <Space size={2} onClick={(e) => e.stopPropagation()}>
-                                <Button
-                                  type="text"
-                                  size="small"
-                                  icon={<Edit2 size={13} />}
-                                  onClick={(e) => openEditModal(evt, e)}
-                                />
-                                <Popconfirm
-                                  title="Xóa sự kiện này?"
-                                  okText="Xóa"
-                                  cancelText="Hủy"
-                                  onConfirm={() => handleDelete(evt.id)}
-                                >
-                                  <Button
-                                    type="text"
-                                    size="small"
-                                    danger
-                                    icon={<Trash2 size={13} />}
-                                  />
-                                </Popconfirm>
-                              </Space>
-                            )}
-                          </div>
-                        </Card>
-                      );
-                    })}
-                  </Space>
-                )}
-              </Card>
-            </Col>
-          );
-        })}
-      </Row>
-
-      {/* Event Detail Drawer with 3 Sub-Tabs */}
+      {/* Event Detail Drawer (3 Sub-Tabs) */}
       <Drawer
         title={
-          selectedEvent ? (
+          drawerEvent ? (
             <div>
               <Space size={6} style={{ marginBottom: 4 }}>
-                <Tag color={FREQUENCY_META[selectedEvent.frequency]?.color || 'blue'}>
-                  Chu kỳ: {selectedEvent.frequency}
+                <Tag color={FREQUENCY_COLOR[drawerEvent.frequency]}>
+                  Chu kỳ: {drawerEvent.frequency}
                 </Tag>
-                <Tag>{selectedEvent.quarter}</Tag>
+                <Tag>{drawerEvent.quarter}</Tag>
               </Space>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>{selectedEvent.title}</div>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{drawerEvent.title}</div>
             </div>
           ) : null
         }
-        open={Boolean(selectedEvent)}
-        onClose={() => setSelectedEvent(null)}
+        open={Boolean(drawerEvent)}
+        onClose={() => setDrawerEvent(null)}
         width={640}
         zIndex={1200}
       >
-        {selectedEvent && (
+        {drawerEvent && (
           <Tabs
             defaultActiveKey="content"
             items={[
@@ -393,58 +653,35 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                 children: (
                   <Space direction="vertical" size={16} style={{ width: '100%' }}>
                     <Descriptions bordered size="small" column={1}>
-                      <Descriptions.Item label="Chu kỳ tổ chức">
-                        <Tag color={FREQUENCY_META[selectedEvent.frequency]?.color || 'blue'}>
-                          {selectedEvent.frequency}
-                        </Tag>
-                      </Descriptions.Item>
-                      <Descriptions.Item label="Thời gian">{selectedEvent.dateRange}</Descriptions.Item>
-                      <Descriptions.Item label="Địa điểm">{selectedEvent.location}</Descriptions.Item>
-                      <Descriptions.Item label="Trưởng phụ trách">
-                        <Space size={6}>
-                          <User size={14} />
-                          {selectedEvent.leadPerson}
-                        </Space>
-                      </Descriptions.Item>
+                      <Descriptions.Item label="Chu kỳ">{drawerEvent.frequency}</Descriptions.Item>
+                      <Descriptions.Item label="Thời gian">{drawerEvent.dateRange}</Descriptions.Item>
+                      <Descriptions.Item label="Địa điểm">{drawerEvent.location}</Descriptions.Item>
+                      <Descriptions.Item label="Phụ trách">{drawerEvent.leadPerson}</Descriptions.Item>
                       <Descriptions.Item label="Dự kiến tham dự">
-                        {selectedEvent.expectedParticipants} người
-                      </Descriptions.Item>
-                      <Descriptions.Item label="Trạng thái">
-                        <Tag color={EVENT_STATUS_COLOR[selectedEvent.status]}>
-                          {selectedEvent.status}
-                        </Tag>
+                        {drawerEvent.expectedParticipants} người
                       </Descriptions.Item>
                     </Descriptions>
-
                     <div>
                       <Text strong style={{ display: 'block', marginBottom: 6 }}>
                         Mô tả chương trình
                       </Text>
-                      <Paragraph style={{ marginBottom: 0 }}>{selectedEvent.description}</Paragraph>
+                      <Paragraph>{drawerEvent.description}</Paragraph>
                     </div>
-
-                    <div>
-                      <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                        Mục tiêu trọng tâm
-                      </Text>
+                    {drawerEvent.objectives.length > 0 && (
                       <List
                         size="small"
-                        dataSource={selectedEvent.objectives}
-                        locale={{ emptyText: 'Chưa cập nhật mục tiêu' }}
+                        header={<Text strong>Mục tiêu trọng tâm</Text>}
+                        dataSource={drawerEvent.objectives}
                         renderItem={(obj) => (
                           <List.Item style={{ paddingInline: 0 }}>
                             <Space align="start">
-                              <CheckCircle2
-                                size={15}
-                                color="#10b981"
-                                style={{ marginTop: 3, flexShrink: 0 }}
-                              />
+                              <CheckCircle2 size={15} color="#10b981" style={{ marginTop: 3 }} />
                               <span>{obj}</span>
                             </Space>
                           </List.Item>
                         )}
                       />
-                    </div>
+                    )}
                   </Space>
                 ),
               },
@@ -453,7 +690,7 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                 label: (
                   <Space size={6}>
                     <ClipboardList size={14} />
-                    <span>Phối hợp xử lý ({selectedEventTasks.length})</span>
+                    <span>Phối hợp ({drawerTasks.length})</span>
                   </Space>
                 ),
                 children: (
@@ -461,34 +698,13 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                     rowKey="id"
                     size="small"
                     pagination={false}
-                    dataSource={selectedEventTasks}
-                    locale={{ emptyText: 'Chưa có đầu việc phối hợp nào cho sự kiện này' }}
+                    dataSource={drawerTasks}
+                    locale={{ emptyText: 'Chưa có đầu việc' }}
                     columns={[
                       { title: 'Đầu việc', dataIndex: 'title' },
-                      {
-                        title: 'Ban phụ trách',
-                        dataIndex: 'department',
-                        render: (d: string) => <Tag>{d}</Tag>,
-                      },
-                      { title: 'Hạn chót', dataIndex: 'deadline', width: 105 },
-                      {
-                        title: 'Trạng thái',
-                        dataIndex: 'status',
-                        width: 115,
-                        render: (s: string) => (
-                          <Tag
-                            color={
-                              s === 'Hoàn thành'
-                                ? 'success'
-                                : s === 'Đang thực hiện'
-                                ? 'processing'
-                                : 'default'
-                            }
-                          >
-                            {s}
-                          </Tag>
-                        ),
-                      },
+                      { title: 'Ban', dataIndex: 'department', render: (d: string) => <Tag>{d}</Tag> },
+                      { title: 'Hạn', dataIndex: 'deadline', width: 105 },
+                      { title: 'Trạng thái', dataIndex: 'status', width: 115 },
                     ]}
                   />
                 ),
@@ -498,29 +714,29 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                 label: (
                   <Space size={6}>
                     <Wallet size={14} />
-                    <span>Kinh phí dự trù ({selectedEventBudgets.length})</span>
+                    <span>Kinh phí ({drawerBudgets.length})</span>
                   </Space>
                 ),
                 children: (
-                  <Space direction="vertical" size={14} style={{ width: '100%' }}>
+                  <Space direction="vertical" size={12} style={{ width: '100%' }}>
                     <Row gutter={12}>
                       <Col span={8}>
                         <Card size="small">
                           <Statistic
                             title="Tổng dự trù"
-                            value={selectedBudgetTotals.est}
+                            value={drawerBudgetTotals.est}
                             formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{ fontSize: 15, fontWeight: 700, color: '#2563eb' }}
+                            valueStyle={{ fontSize: 14, fontWeight: 700, color: '#2563eb' }}
                           />
                         </Card>
                       </Col>
                       <Col span={8}>
                         <Card size="small">
                           <Statistic
-                            title="Đã chi thực tế"
-                            value={selectedBudgetTotals.act}
+                            title="Đã chi"
+                            value={drawerBudgetTotals.act}
                             formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{ fontSize: 15, fontWeight: 700, color: '#10b981' }}
+                            valueStyle={{ fontSize: 14, fontWeight: 700, color: '#10b981' }}
                           />
                         </Card>
                       </Col>
@@ -528,24 +744,19 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                         <Card size="small">
                           <Statistic
                             title="Còn lại"
-                            value={selectedBudgetTotals.diff}
+                            value={drawerBudgetTotals.diff}
                             formatter={(v) => formatVND(Number(v))}
-                            valueStyle={{
-                              fontSize: 15,
-                              fontWeight: 700,
-                              color: selectedBudgetTotals.diff >= 0 ? '#0f172a' : '#ef4444',
-                            }}
+                            valueStyle={{ fontSize: 14, fontWeight: 700 }}
                           />
                         </Card>
                       </Col>
                     </Row>
-
                     <Table
                       rowKey="id"
                       size="small"
                       pagination={false}
-                      dataSource={selectedEventBudgets}
-                      locale={{ emptyText: 'Chưa có khoản kinh phí nào cho sự kiện này' }}
+                      dataSource={drawerBudgets}
+                      locale={{ emptyText: 'Chưa có khoản kinh phí' }}
                       columns={[
                         { title: 'Khoản mục', dataIndex: 'itemName' },
                         {
@@ -558,7 +769,6 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                           dataIndex: 'actualAmount',
                           render: (v: number) => formatVND(v),
                         },
-                        { title: 'Trạng thái', dataIndex: 'status', width: 110 },
                       ]}
                     />
                   </Space>
@@ -571,20 +781,20 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
 
       {/* Add / Edit Event Modal */}
       <Modal
-        title={editingEvent ? 'Chỉnh sửa sự kiện' : 'Thêm sự kiện mới'}
-        open={modalOpen}
-        onOk={handleSave}
-        onCancel={() => setModalOpen(false)}
-        okText="Lưu sự kiện"
+        title={editingEvent ? 'Chỉnh sửa hoạt động / sự kiện' : 'Thêm hoạt động / sự kiện mới'}
+        open={eventModalOpen}
+        onOk={handleSaveEvent}
+        onCancel={() => setEventModalOpen(false)}
+        okText="Lưu hoạt động"
         cancelText="Hủy"
         width={640}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
+        <Form form={eventForm} layout="vertical" style={{ marginTop: 12 }}>
           <Form.Item
             name="title"
-            label="Tên sự kiện / Buổi nhóm"
-            rules={[{ required: true, message: 'Vui lòng nhập tên sự kiện' }]}
+            label="Tên hoạt động / sự kiện"
+            rules={[{ required: true, message: 'Vui lòng nhập tên hoạt động' }]}
           >
             <Input placeholder="Ví dụ: Buổi nhóm tổ tối Thứ 5, Hòa lẫn khu vực..." />
           </Form.Item>
@@ -638,15 +848,11 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
                 label="Trưởng phụ trách"
                 rules={[{ required: true, message: 'Nhập người phụ trách' }]}
               >
-                <Input placeholder="Nguyễn Minh Khôi" />
+                <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item
-                name="expectedParticipants"
-                label="Dự kiến tham dự"
-                rules={[{ required: true }]}
-              >
+              <Form.Item name="expectedParticipants" label="Dự kiến tham dự" rules={[{ required: true }]}>
                 <InputNumber min={1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
@@ -664,8 +870,80 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
             <Input.TextArea rows={3} />
           </Form.Item>
           <Form.Item name="objectivesText" label="Mục tiêu (mỗi dòng 1 mục tiêu)">
-            <Input.TextArea rows={3} placeholder="Mục tiêu 1&#10;Mục tiêu 2" />
+            <Input.TextArea rows={2} />
           </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Add / Edit Coordination Task Modal */}
+      <Modal
+        title={editingTask ? 'Cập nhật đầu việc phối hợp' : 'Thêm đầu việc phối hợp'}
+        open={taskModalOpen}
+        onOk={handleSaveTask}
+        onCancel={() => setTaskModalOpen(false)}
+        okText="Lưu đầu việc"
+        cancelText="Hủy"
+        destroyOnHidden
+      >
+        <Form form={taskForm} layout="vertical" style={{ marginTop: 12 }}>
+          <Form.Item
+            name="eventId"
+            label="Thuộc hoạt động / sự kiện"
+            rules={[{ required: true, message: 'Chọn hoạt động liên kết' }]}
+          >
+            <Select
+              options={events.map((e) => ({
+                label: `${e.frequency}: ${e.title}`,
+                value: e.id,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="title"
+            label="Nội dung đầu việc"
+            rules={[{ required: true, message: 'Nhập nội dung đầu việc' }]}
+          >
+            <Input placeholder="Ví dụ: Cân chỉnh âm thanh, chuẩn bị trà bánh..." />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="department" label="Ban phụ trách" rules={[{ required: true }]}>
+                <Select options={DEPARTMENTS.map((d) => ({ label: d, value: d }))} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="assignee"
+                label="Người thực hiện"
+                rules={[{ required: true, message: 'Nhập người phụ trách' }]}
+              >
+                <Input />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
+                <Select options={TASK_STATUSES.map((s) => ({ label: s, value: s }))} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="priority" label="Ưu tiên" rules={[{ required: true }]}>
+                <Select
+                  options={[
+                    { label: 'Cao', value: 'Cao' },
+                    { label: 'Trung bình', value: 'Trung bình' },
+                    { label: 'Thấp', value: 'Thấp' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="deadline" label="Hạn chót" rules={[{ required: true }]}>
+                <Input type="date" />
+              </Form.Item>
+            </Col>
+          </Row>
         </Form>
       </Modal>
     </div>

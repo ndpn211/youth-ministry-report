@@ -98,7 +98,7 @@ export const Slide6Goals: React.FC<Slide6GoalsProps> = ({
   return (
     <div>
       <SlideHeader
-        slide={SLIDE_DEFINITIONS[5]}
+        slide={SLIDE_DEFINITIONS[4]}
         isPresentation={isPresentation}
         extra={
           <Space wrap>

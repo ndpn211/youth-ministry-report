@@ -21,7 +21,6 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   CalendarDays,
-  CheckSquare,
   FileSpreadsheet,
   HeartHandshake,
   LogIn,
@@ -55,7 +54,6 @@ import type { ReportData } from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
 import { Slide2Metrics } from './slides/Slide2Metrics';
 import { Slide3Events } from './slides/Slide3Events';
-import { Slide4Coordination } from './slides/Slide4Coordination';
 import { Slide5Finance } from './slides/Slide5Finance';
 import { Slide6Goals } from './slides/Slide6Goals';
 import { Slide7Care } from './slides/Slide7Care';
@@ -73,20 +71,16 @@ const SLIDE_ICONS = [
   <Users size={17} key="1" />,
   <BarChart3 size={17} key="2" />,
   <CalendarDays size={17} key="3" />,
-  <CheckSquare size={17} key="4" />,
-  <Wallet size={17} key="5" />,
-  <Target size={17} key="6" />,
-  <HeartHandshake size={17} key="7" />,
+  <Wallet size={17} key="4" />,
+  <Target size={17} key="5" />,
 ];
 
 const MOBILE_SHORT_LABELS = [
   'Danh sách',
   'Số liệu',
-  'Sự kiện',
-  'Phối hợp',
+  'Hoạt động',
   'Tài chính',
   'Mục tiêu',
-  'Chăm sóc',
 ];
 
 const AppContent: React.FC<{
@@ -99,6 +93,7 @@ const AppContent: React.FC<{
 
   const [data, setData] = useState<ReportData>(() => loadReportDataSync());
   const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
+  const [slide1SubTab, setSlide1SubTab] = useState<'members' | 'care'>('members');
   const [siderCollapsed, setSiderCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [presentationOpen, setPresentationOpen] = useState<boolean>(false);
@@ -243,11 +238,44 @@ const AppContent: React.FC<{
     switch (index) {
       case 0:
         return (
-          <Slide1Members
-            members={data.members}
-            onChange={(members) => setData((prev) => ({ ...prev, members }))}
-            isPresentation={isPresentation}
-          />
+          <div>
+            <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
+              <Space size={6}>
+                <Button
+                  size="small"
+                  type={slide1SubTab === 'members' ? 'primary' : 'default'}
+                  icon={<Users size={13} />}
+                  onClick={() => setSlide1SubTab('members')}
+                >
+                  Danh sách (4 nhóm)
+                </Button>
+                <Button
+                  size="small"
+                  type={slide1SubTab === 'care' ? 'primary' : 'default'}
+                  icon={<HeartHandshake size={13} />}
+                  onClick={() => setSlide1SubTab('care')}
+                >
+                  Chăm sóc tuần (7 nội dung)
+                </Button>
+              </Space>
+            </div>
+            {slide1SubTab === 'members' ? (
+              <Slide1Members
+                members={data.members}
+                onChange={(members) => setData((prev) => ({ ...prev, members }))}
+                isPresentation={isPresentation}
+              />
+            ) : (
+              <Slide7Care
+                careRecords={data.careRecords}
+                careConfig={data.careConfig}
+                members={data.members}
+                onChangeRecords={(careRecords) => setData((prev) => ({ ...prev, careRecords }))}
+                onChangeConfig={(careConfig) => setData((prev) => ({ ...prev, careConfig }))}
+                isPresentation={isPresentation}
+              />
+            )}
+          </div>
         );
       case 1:
         return (
@@ -270,20 +298,12 @@ const AppContent: React.FC<{
             events={data.events}
             tasks={data.tasks}
             budgets={data.budgets}
-            onChange={(events) => setData((prev) => ({ ...prev, events }))}
+            onChangeEvents={(events) => setData((prev) => ({ ...prev, events }))}
+            onChangeTasks={(tasks) => setData((prev) => ({ ...prev, tasks }))}
             isPresentation={isPresentation}
           />
         );
       case 3:
-        return (
-          <Slide4Coordination
-            tasks={data.tasks}
-            events={data.events}
-            onChange={(tasks) => setData((prev) => ({ ...prev, tasks }))}
-            isPresentation={isPresentation}
-          />
-        );
-      case 4:
         return (
           <Slide5Finance
             budgets={data.budgets}
@@ -292,22 +312,11 @@ const AppContent: React.FC<{
             isPresentation={isPresentation}
           />
         );
-      case 5:
+      case 4:
         return (
           <Slide6Goals
             goals={data.goals}
             onChange={(goals) => setData((prev) => ({ ...prev, goals }))}
-            isPresentation={isPresentation}
-          />
-        );
-      case 6:
-        return (
-          <Slide7Care
-            careRecords={data.careRecords}
-            careConfig={data.careConfig}
-            members={data.members}
-            onChangeRecords={(careRecords) => setData((prev) => ({ ...prev, careRecords }))}
-            onChangeConfig={(careConfig) => setData((prev) => ({ ...prev, careConfig }))}
             isPresentation={isPresentation}
           />
         );
