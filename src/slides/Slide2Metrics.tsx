@@ -124,17 +124,6 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
     return metrics.filter((m) => (m.year ?? effectiveYear) === effectiveYear);
   }, [metrics, effectiveYear]);
 
-  const timeRangeSummary = useMemo(() => {
-    if (yearFilteredMetrics.length === 0) return null;
-    const first = yearFilteredMetrics[0];
-    const last = yearFilteredMetrics[yearFilteredMetrics.length - 1];
-    const totalWeeks = yearFilteredMetrics.reduce((s, m) => s + (m.weekCount || 0), 0);
-    const periodSpan =
-      first.period === last.period ? first.period : `${first.period} – ${last.period}`;
-    const yearText = effectiveYear === 'all' ? 'Tất cả các năm' : `Năm ${effectiveYear}`;
-    return { yearText, periodSpan, totalWeeks };
-  }, [yearFilteredMetrics, effectiveYear]);
-
   // 1. Filter members strictly <= 35 years old for TNSV analytics
   const youthMembers = useMemo(() => {
     return members.filter((m) => {
@@ -353,15 +342,13 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
           gap: 8,
         }}
       >
-        {timeRangeSummary && (
+        {weekLabel && (
           <Tag
             color="processing"
             icon={<Calendar size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
             style={{ borderRadius: 999, padding: '3px 12px', fontWeight: 600, margin: 0 }}
           >
-            Dữ liệu: {timeRangeSummary.yearText} • {timeRangeSummary.periodSpan}
-            {timeRangeSummary.totalWeeks > 0 ? ` (${timeRangeSummary.totalWeeks} tuần)` : ''}
-            {weekLabel ? ` • Tuần mới nhất: ${weekLabel}` : ''}
+            Dữ liệu: tính đến {weekLabel}
           </Tag>
         )}
         {!isPresentation &&
