@@ -360,25 +360,45 @@ const AppContent: React.FC<{
       case 0:
         return (
           <div>
-            <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
-              <Space size={6}>
+            <div
+              style={{
+                marginBottom: 12,
+                padding: '8px 12px',
+                borderRadius: 20,
+                background: 'var(--surface-bg)',
+                boxShadow: 'var(--shadow-card)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Space wrap size={8}>
                 <Button
-                  size="small"
-                  type={slide1SubTab === 'members' ? 'primary' : 'default'}
-                  icon={<Users size={13} />}
+                  size="middle"
+                  type={slide1SubTab === 'members' ? 'primary' : 'text'}
+                  icon={<Users size={15} />}
                   onClick={() => setSlide1SubTab('members')}
+                  style={{ fontWeight: 600 }}
                 >
-                  Danh sách (4 nhóm)
+                  Danh sách 4 nhóm ({data.members.length})
                 </Button>
                 <Button
-                  size="small"
-                  type={slide1SubTab === 'care' ? 'primary' : 'default'}
-                  icon={<HeartHandshake size={13} />}
+                  size="middle"
+                  type={slide1SubTab === 'care' ? 'primary' : 'text'}
+                  icon={<HeartHandshake size={15} />}
                   onClick={() => setSlide1SubTab('care')}
+                  style={{ fontWeight: 600 }}
                 >
-                  Chăm sóc tuần (7 nội dung)
+                  Chăm sóc tuần • 7 nội dung ({data.careRecords.length})
                 </Button>
               </Space>
+              {!isMobile && (
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                  Nguồn: App Điểm danh (Chỉ đọc) + Phân loại riêng
+                </Text>
+              )}
             </div>
             {slide1SubTab === 'members' ? (
               <Slide1Members
@@ -420,25 +440,45 @@ const AppContent: React.FC<{
       case 2:
         return (
           <div>
-            <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
-              <Space size={6}>
+            <div
+              style={{
+                marginBottom: 12,
+                padding: '8px 12px',
+                borderRadius: 20,
+                background: 'var(--surface-bg)',
+                boxShadow: 'var(--shadow-card)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Space wrap size={8}>
                 <Button
-                  size="small"
-                  type={slide3SubTab === 'events' ? 'primary' : 'default'}
-                  icon={<CalendarDays size={13} />}
+                  size="middle"
+                  type={slide3SubTab === 'events' ? 'primary' : 'text'}
+                  icon={<CalendarDays size={15} />}
                   onClick={() => setSlide3SubTab('events')}
+                  style={{ fontWeight: 600 }}
                 >
-                  Hoạt động & Phối hợp
+                  Hoạt động & Phối hợp ({data.events.length})
                 </Button>
                 <Button
-                  size="small"
-                  type={slide3SubTab === 'minutes' ? 'primary' : 'default'}
-                  icon={<FileText size={13} />}
+                  size="middle"
+                  type={slide3SubTab === 'minutes' ? 'primary' : 'text'}
+                  icon={<FileText size={15} />}
                   onClick={() => setSlide3SubTab('minutes')}
+                  style={{ fontWeight: 600 }}
                 >
                   Biên bản họp ({(data.meetingMinutes || []).length})
                 </Button>
               </Space>
+              {!isMobile && (
+                <Text type="secondary" style={{ fontSize: 13 }}>
+                  Bấm vào từng sự kiện hoặc biên bản để mở chi tiết
+                </Text>
+              )}
             </div>
             {slide3SubTab === 'events' ? (
               <Slide3Events
@@ -1106,6 +1146,9 @@ export function App() {
         token: {
           colorPrimary: '#2563eb',
           borderRadius: 16,
+          fontSize: 15,
+          fontSizeLG: 17,
+          fontSizeSM: 13.5,
           fontFamily:
             "'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         },

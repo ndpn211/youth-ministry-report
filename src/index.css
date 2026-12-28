@@ -32,6 +32,8 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.55;
   font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     sans-serif;
   background-color: var(--app-bg);
@@ -73,6 +75,48 @@ body,
 
 .ant-modal .ant-modal-content {
   border-radius: 28px !important;
+}
+
+/* M3 Expressive Tonal Pill Tabs (larger, intuitive, zero awkward underline gaps) */
+.ant-tabs .ant-tabs-nav {
+  margin-bottom: 10px !important;
+}
+
+.ant-tabs .ant-tabs-nav::before {
+  border-bottom: none !important;
+}
+
+.ant-tabs .ant-tabs-tab {
+  padding: 7px 14px !important;
+  border-radius: 999px !important;
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  margin: 0 6px 4px 0 !important;
+  background: var(--surface-subtle);
+  transition: background 0.2s ease, color 0.2s ease !important;
+}
+
+.ant-tabs .ant-tabs-tab-active {
+  background: var(--accent-soft) !important;
+}
+
+.ant-tabs .ant-tabs-ink-bar {
+  display: none !important;
+}
+
+/* Larger, cleaner table typography */
+.ant-table-wrapper .ant-table {
+  font-size: 14px !important;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  padding: 10px 12px !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: 9px 12px !important;
 }
 
 /* Presentation Mode Stage (True Edge-to-Edge Fullscreen) */

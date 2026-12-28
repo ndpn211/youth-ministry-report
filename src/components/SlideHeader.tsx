@@ -24,7 +24,7 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
         justifyContent: 'space-between',
         alignItems: 'flex-start',
         gap: 12,
-        marginBottom: 18,
+        marginBottom: 12,
       }}
     >
       <div>
@@ -34,6 +34,7 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
             style={{
               borderRadius: 999,
               fontWeight: 600,
+              fontSize: 12.5,
               paddingInline: 10,
               margin: 0,
             }}
@@ -45,7 +46,8 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
               color="geekblue"
               style={{
                 borderRadius: 999,
-                fontWeight: 500,
+                fontWeight: 600,
+                fontSize: 12.5,
                 margin: 0,
               }}
             >
@@ -54,12 +56,17 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
           )}
         </Space>
         <Title
-          level={isPresentation ? 3 : 4}
-          style={{ margin: 0, fontWeight: 700, letterSpacing: '-0.01em' }}
+          level={isPresentation ? 2 : 3}
+          style={{
+            margin: 0,
+            fontWeight: 800,
+            fontSize: isPresentation ? 25 : 22,
+            letterSpacing: '-0.015em',
+          }}
         >
           {slide.title}
         </Title>
-        <Text type="secondary" style={{ fontSize: 13 }}>
+        <Text type="secondary" style={{ fontSize: 14 }}>
           {slide.subtitle}
         </Text>
       </div>
