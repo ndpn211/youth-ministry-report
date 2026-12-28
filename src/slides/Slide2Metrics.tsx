@@ -132,15 +132,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
     });
   }, [members]);
 
-  // Group & Age distributions for Donut charts
-  const groupDistribution = useMemo(() => {
-    const counts = new Map<string, number>();
-    youthMembers.forEach((m) => {
-      counts.set(m.group, (counts.get(m.group) || 0) + 1);
-    });
-    return Array.from(counts.entries()).map(([name, value]) => ({ name, value }));
-  }, [youthMembers]);
-
+  // Age distribution for Donut chart
   const ageDistribution = useMemo(() => {
     const order = ['≤ 18 tuổi', '19–22 tuổi', '23–28 tuổi', '29–35 tuổi'];
     const counts = new Map<string, number>(order.map((b) => [b, 0]));
@@ -534,65 +526,33 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
 
       {/* Charts Grid: Dedicated Chart for Each Metric (2-3 columns on desktop) */}
       <Row gutter={[14, 14]}>
-        {/* 1. Donut Charts: Tổng quân số TNSV theo Tổ/Nhóm & Độ tuổi */}
+        {/* 1. Donut Chart: Cơ cấu Quân số TNSV theo Độ tuổi */}
         <Col xs={24} lg={12} xxl={8}>
           <Card
             className="ministry-card"
-            title={<span style={{ fontWeight: 700, fontSize: 14 }}>1. Cơ cấu Quân số TNSV (Tổ/Nhóm & Độ tuổi)</span>}
+            title={<span style={{ fontWeight: 700, fontSize: 14 }}>1. Cơ cấu Quân số TNSV theo Độ tuổi (≤ 35)</span>}
             styles={{ body: { padding: 12 } }}
           >
-            <Row gutter={8}>
-              <Col xs={24} sm={12}>
-                <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                  Theo Tổ / Nhóm
-                </div>
-                <div style={{ width: '100%', height: chartHeight - 20 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={groupDistribution}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={38}
-                        outerRadius={64}
-                        paddingAngle={3}
-                      >
-                        {groupDistribution.map((_, idx) => (
-                          <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </Col>
-              <Col xs={24} sm={12}>
-                <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-                  Theo Độ tuổi (≤ 35)
-                </div>
-                <div style={{ width: '100%', height: chartHeight - 20 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={ageDistribution}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={38}
-                        outerRadius={64}
-                        paddingAngle={3}
-                      >
-                        {ageDistribution.map((_, idx) => (
-                          <Cell key={idx} fill={DONUT_COLORS[(idx + 2) % DONUT_COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: 11 }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </Col>
-            </Row>
+            <div style={{ width: '100%', height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={ageDistribution}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={44}
+                    outerRadius={74}
+                    paddingAngle={3}
+                  >
+                    {ageDistribution.map((_, idx) => (
+                      <Cell key={idx} fill={DONUT_COLORS[(idx + 2) % DONUT_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
           </Card>
         </Col>
 
