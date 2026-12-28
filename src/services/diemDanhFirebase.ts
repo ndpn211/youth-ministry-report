@@ -1,9 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -55,9 +57,30 @@ export const firestoreDb: Firestore = getFirestore(
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export async function signInFirebaseGoogle(): Promise<User> {
-  const cred = await signInWithPopup(firebaseAuth, googleProvider);
-  return cred.user;
+export async function consumeFirebaseRedirectResult(): Promise<User | null> {
+  try {
+    const res = await getRedirectResult(firebaseAuth);
+    return res?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signInFirebaseGoogle(): Promise<User | null> {
+  try {
+    const cred = await signInWithPopup(firebaseAuth, googleProvider);
+    return cred.user;
+  } catch (err) {
+    const code = (err as { code?: string } | null)?.code ?? '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(firebaseAuth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {

@@ -42,6 +42,7 @@ import {
 import { SLIDE_DEFINITIONS } from './data/mockData';
 import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
 import {
+  consumeFirebaseRedirectResult,
   DIEM_DANH_WORKSPACES,
   signInFirebaseGoogle,
   signOutFirebase,
@@ -114,6 +115,7 @@ const AppContent: React.FC<{
   }, [data]);
 
   useEffect(() => {
+    void consumeFirebaseRedirectResult();
     return subscribeFirebaseAuth((user) => {
       setFirebaseUser(user);
     });
@@ -184,10 +186,24 @@ const AppContent: React.FC<{
 
   const handleSignInGoogle = async () => {
     try {
-      await signInFirebaseGoogle();
-      message.success('Đăng nhập Google thành công! Đang đồng bộ dữ liệu...');
-    } catch {
-      message.error('Đăng nhập Google không thành công hoặc đã bị hủy');
+      const user = await signInFirebaseGoogle();
+      if (user) {
+        message.success('Đăng nhập Google thành công! Đang đồng bộ dữ liệu...');
+      }
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        message.error(
+          `Tên miền "${window.location.hostname}" chưa được cấp phép trong Firebase Authorized Domains.`,
+          6,
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
+        message.warning('Bạn đã đóng cửa sổ đăng nhập Google.');
+      } else {
+        message.error(
+          `Đăng nhập Google thất bại${code ? ` (${code})` : ''}. Vui lòng thử lại.`,
+        );
+      }
     }
   };
 
