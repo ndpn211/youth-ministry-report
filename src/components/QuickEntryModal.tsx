@@ -155,11 +155,14 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     }));
   };
 
+  const isManualMember = (m: Member) => Boolean(m.isManual || m.id.startsWith('mem-'));
+
   // Add new blank row for the active sheet
   const handleAddRow = () => {
     if (activeSheet === 'members') {
       const row: Member = {
         id: createId('mem'),
+        isManual: true,
         fullName: '',
         phone: '',
         category: 'Sinh viên',
@@ -270,6 +273,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
         role: cols[3] || 'Thành viên',
         status: 'Đang sinh hoạt',
         joinDate: new Date().toISOString().slice(0, 10),
+        isManual: true,
       };
     });
 
@@ -481,15 +485,23 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                   columns={[
                     {
                       title: 'Họ và Tên',
-                      width: 190,
-                      render: (_, r) => (
-                        <Input
-                          size="small"
-                          value={r.fullName}
-                          placeholder="Họ và tên..."
-                          onChange={(e) => updateMember(r.id, { fullName: e.target.value })}
-                        />
-                      ),
+                      width: 210,
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Input
+                            size="small"
+                            value={r.fullName}
+                            placeholder="Họ và tên..."
+                            onChange={(e) => updateMember(r.id, { fullName: e.target.value })}
+                          />
+                        ) : (
+                          <Space size={6}>
+                            <Text strong style={{ fontSize: 12.5 }}>{r.fullName}</Text>
+                            <Tag color="blue" style={{ borderRadius: 999, fontSize: 10, margin: 0 }}>
+                              Điểm danh
+                            </Tag>
+                          </Space>
+                        ),
                     },
                     {
                       title: 'Phân loại danh sách',
@@ -507,85 +519,101 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                     {
                       title: 'Số điện thoại',
                       width: 130,
-                      render: (_, r) => (
-                        <Input
-                          size="small"
-                          value={r.phone}
-                          placeholder="09xx..."
-                          onChange={(e) => updateMember(r.id, { phone: e.target.value })}
-                        />
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Input
+                            size="small"
+                            value={r.phone}
+                            placeholder="09xx..."
+                            onChange={(e) => updateMember(r.id, { phone: e.target.value })}
+                          />
+                        ) : (
+                          <Text type="secondary" style={{ fontSize: 12.5 }}>{r.phone || '—'}</Text>
+                        ),
                     },
                     {
                       title: 'Tổ / Nhóm',
                       width: 160,
-                      render: (_, r) => (
-                        <Select
-                          size="small"
-                          style={{ width: '100%' }}
-                          value={r.group}
-                          onChange={(v) => updateMember(r.id, { group: v })}
-                          options={MEMBER_GROUPS.map((g) => ({ label: g, value: g }))}
-                        />
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Select
+                            size="small"
+                            style={{ width: '100%' }}
+                            value={r.group}
+                            onChange={(v) => updateMember(r.id, { group: v })}
+                            options={MEMBER_GROUPS.map((g) => ({ label: g, value: g }))}
+                          />
+                        ) : (
+                          <Tag style={{ borderRadius: 999, margin: 0 }}>{r.group}</Tag>
+                        ),
                     },
                     {
                       title: 'Vai trò',
                       width: 145,
-                      render: (_, r) => (
-                        <Select
-                          size="small"
-                          style={{ width: '100%' }}
-                          value={r.role}
-                          onChange={(v) => updateMember(r.id, { role: v })}
-                          options={MEMBER_ROLES.map((role) => ({ label: role, value: role }))}
-                        />
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Select
+                            size="small"
+                            style={{ width: '100%' }}
+                            value={r.role}
+                            onChange={(v) => updateMember(r.id, { role: v })}
+                            options={MEMBER_ROLES.map((role) => ({ label: role, value: role }))}
+                          />
+                        ) : (
+                          <Text style={{ fontSize: 12.5 }}>{r.role}</Text>
+                        ),
                     },
                     {
                       title: 'Trường / Nơi làm việc / Phòng NSV',
                       width: 210,
-                      render: (_, r) => (
-                        <Input
-                          size="small"
-                          value={r.schoolOrJob}
-                          onChange={(e) => updateMember(r.id, { schoolOrJob: e.target.value })}
-                        />
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Input
+                            size="small"
+                            value={r.schoolOrJob}
+                            onChange={(e) => updateMember(r.id, { schoolOrJob: e.target.value })}
+                          />
+                        ) : (
+                          <Text type="secondary" style={{ fontSize: 12 }}>{r.schoolOrJob || '—'}</Text>
+                        ),
                     },
                     {
                       title: 'Trạng thái',
                       width: 135,
-                      render: (_, r) => (
-                        <Select
-                          size="small"
-                          style={{ width: '100%' }}
-                          value={r.status}
-                          onChange={(v: MemberStatus) => updateMember(r.id, { status: v })}
-                          options={[
-                            { label: 'Đang sinh hoạt', value: 'Đang sinh hoạt' },
-                            { label: 'Mới', value: 'Mới' },
-                            { label: 'Tạm vắng', value: 'Tạm vắng' },
-                          ]}
-                        />
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Select
+                            size="small"
+                            style={{ width: '100%' }}
+                            value={r.status}
+                            onChange={(v: MemberStatus) => updateMember(r.id, { status: v })}
+                            options={[
+                              { label: 'Đang sinh hoạt', value: 'Đang sinh hoạt' },
+                              { label: 'Mới', value: 'Mới' },
+                              { label: 'Tạm vắng', value: 'Tạm vắng' },
+                            ]}
+                          />
+                        ) : (
+                          <Tag style={{ borderRadius: 999, margin: 0 }}>{r.status}</Tag>
+                        ),
                     },
                     {
                       title: '',
                       width: 44,
-                      render: (_, r) => (
-                        <Popconfirm
-                          title="Xóa dòng này?"
-                          onConfirm={() =>
-                            setDraft((p) => ({
-                              ...p,
-                              members: p.members.filter((m) => m.id !== r.id),
-                            }))
-                          }
-                        >
-                          <Button size="small" type="text" danger icon={<Trash2 size={13} />} />
-                        </Popconfirm>
-                      ),
+                      render: (_, r) =>
+                        isManualMember(r) ? (
+                          <Popconfirm
+                            title="Xóa thành viên thủ công này?"
+                            onConfirm={() =>
+                              setDraft((p) => ({
+                                ...p,
+                                members: p.members.filter((m) => m.id !== r.id),
+                              }))
+                            }
+                          >
+                            <Button size="small" type="text" danger icon={<Trash2 size={13} />} />
+                          </Popconfirm>
+                        ) : null,
                     },
                   ]}
                 />
