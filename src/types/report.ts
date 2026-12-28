@@ -157,3 +157,20 @@ export interface SlideDefinition {
   shortTitle: string;
   subtitle: string;
 }
+
+export type ReportRole = 'admin' | 'editor' | 'finance' | 'viewer';
+
+export interface RbacUser {
+  email: string;
+  role: ReportRole;
+  displayName?: string;
+  updatedAt: string;
+}
+
+export type MemberOverride = Partial<
+  Pick<
+    Member,
+    'fullName' | 'phone' | 'category' | 'group' | 'role' | 'status' | 'schoolOrJob' | 'note'
+  >
+>;
+

@@ -11,6 +11,7 @@ import {
   Popconfirm,
   Select,
   Space,
+  Tag,
   Tooltip,
   Typography,
   theme as antdTheme,
@@ -33,6 +34,7 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Sun,
   TableProperties,
   Target,
@@ -51,8 +53,19 @@ import {
   syncFromDiemDanhFirestore,
   type DiemDanhWorkspaceFilter,
 } from './services/diemDanhFirebase';
+import {
+  applyMemberOverrides,
+  computeMemberOverrides,
+  getRolePermissions,
+  loadMemberOverrides,
+  loadRbacUsers,
+  resolveUserRole,
+  ROLE_META,
+  saveMemberOverrides,
+  saveRbacUsers,
+} from './services/rbacStorage';
 import { loadReportDataSync, reportStorage } from './services/storage';
-import type { ReportData } from './types/report';
+import type { MemberOverride, RbacUser, ReportData } from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
 import { Slide2Metrics } from './slides/Slide2Metrics';
 import { Slide3Events } from './slides/Slide3Events';
@@ -62,6 +75,7 @@ import { Slide7Care } from './slides/Slide7Care';
 import { PresentationMode } from './components/PresentationMode';
 import { PrintReportView } from './components/PrintReportView';
 import { QuickEntryModal } from './components/QuickEntryModal';
+import { RbacManagerModal } from './components/RbacManagerModal';
 import { ReportSettingsModal } from './components/ReportSettingsModal';
 import { exportReportToExcel, triggerPrintPDF } from './utils/export';
 
@@ -108,12 +122,32 @@ const AppContent: React.FC<{
   const [syncMessage, setSyncMessage] = useState<string | undefined>(undefined);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [workspaceId, setWorkspaceId] = useState<DiemDanhWorkspaceFilter>('all');
+  const [rbacUsers, setRbacUsers] = useState<RbacUser[]>(() => loadRbacUsers());
+  const [memberOverrides, setMemberOverrides] = useState<Record<string, MemberOverride>>(() =>
+    loadMemberOverrides(),
+  );
+  const [rbacModalOpen, setRbacModalOpen] = useState<boolean>(false);
+
+  const currentRole = resolveUserRole(
+    firebaseUser?.email,
+    firebaseUser?.isAnonymous,
+    rbacUsers,
+  );
+  const permissions = getRolePermissions(currentRole);
 
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     reportStorage.save(data);
   }, [data]);
+
+  useEffect(() => {
+    saveRbacUsers(rbacUsers);
+  }, [rbacUsers]);
+
+  useEffect(() => {
+    saveMemberOverrides(memberOverrides);
+  }, [memberOverrides]);
 
   useEffect(() => {
     void consumeFirebaseRedirectResult();
@@ -136,7 +170,7 @@ const AppContent: React.FC<{
           setSyncMessage(undefined);
           setData((prev) => ({
             ...prev,
-            members: payload.members,
+            members: applyMemberOverrides(payload.members, memberOverrides, prev.members),
             metrics: payload.metrics,
             careRecords: payload.careRecords,
             careConfig: { ...prev.careConfig, weekLabel: payload.weekLabel },
@@ -144,7 +178,7 @@ const AppContent: React.FC<{
           }));
           if (!silent) {
             message.success(
-              `Đã đồng bộ ${payload.members.length} thành viên từ ${payload.syncedWorkspaces.length} Phòng Nhóm`,
+              `Đã đồng bộ ${payload.members.length} thành viên từ ${payload.syncedWorkspaces.length} Phòng Nhóm (đã giữ nguyên phân loại cục bộ)`,
             );
           }
         } else if (getAttendanceApiUrl()) {
@@ -294,8 +328,11 @@ const AppContent: React.FC<{
             {slide1SubTab === 'members' ? (
               <Slide1Members
                 members={data.members}
-                onChange={(members) => setData((prev) => ({ ...prev, members }))}
-                isPresentation={isPresentation}
+                onChange={(members) => {
+                  setMemberOverrides((prevOv) => computeMemberOverrides(members, prevOv));
+                  setData((prev) => ({ ...prev, members }));
+                }}
+                isPresentation={isPresentation || !permissions.canEditSlide1}
               />
             ) : (
               <Slide7Care
@@ -304,7 +341,7 @@ const AppContent: React.FC<{
                 members={data.members}
                 onChangeRecords={(careRecords) => setData((prev) => ({ ...prev, careRecords }))}
                 onChangeConfig={(careConfig) => setData((prev) => ({ ...prev, careConfig }))}
-                isPresentation={isPresentation}
+                isPresentation={isPresentation || !permissions.canEditSlide1}
               />
             )}
           </div>
@@ -402,7 +439,7 @@ const AppContent: React.FC<{
                 };
               });
             }}
-            isPresentation={isPresentation}
+            isPresentation={isPresentation || !permissions.canEditSlide3}
           />
         );
       case 3:
@@ -411,7 +448,7 @@ const AppContent: React.FC<{
             budgets={data.budgets}
             events={data.events}
             onChange={(budgets) => setData((prev) => ({ ...prev, budgets }))}
-            isPresentation={isPresentation}
+            isPresentation={isPresentation || !permissions.canEditSlide4}
           />
         );
       case 4:
@@ -419,7 +456,7 @@ const AppContent: React.FC<{
           <Slide6Goals
             goals={data.goals}
             onChange={(goals) => setData((prev) => ({ ...prev, goals }))}
-            isPresentation={isPresentation}
+            isPresentation={isPresentation || !permissions.canEditSlide5}
           />
         );
       default:
@@ -517,16 +554,24 @@ const AppContent: React.FC<{
               }}
             >
               {!siderCollapsed && (
-                <Select
-                  size="small"
-                  value={workspaceId}
-                  onChange={(val) => setWorkspaceId(val)}
-                  options={DIEM_DANH_WORKSPACES.map((w) => ({
-                    label: w.label,
-                    value: w.id,
-                  }))}
-                  style={{ width: '100%', marginBottom: 4 }}
-                />
+                <>
+                  <Tag
+                    color={ROLE_META[currentRole].color}
+                    style={{ margin: '0 0 2px 0', textAlign: 'center', borderRadius: 8 }}
+                  >
+                    {ROLE_META[currentRole].label}
+                  </Tag>
+                  <Select
+                    size="small"
+                    value={workspaceId}
+                    onChange={(val) => setWorkspaceId(val)}
+                    options={DIEM_DANH_WORKSPACES.map((w) => ({
+                      label: w.label,
+                      value: w.id,
+                    }))}
+                    style={{ width: '100%', marginBottom: 4 }}
+                  />
+                </>
               )}
               {firebaseUser && !firebaseUser.isAnonymous ? (
                 <Button
@@ -551,31 +596,46 @@ const AppContent: React.FC<{
                   {!siderCollapsed && 'Đăng nhập Google'}
                 </Button>
               )}
-              <Button
-                block
-                icon={<Settings size={15} />}
-                onClick={() => setSettingsOpen(true)}
-                style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
-              >
-                {!siderCollapsed && 'Thông tin báo cáo'}
-              </Button>
-              <Popconfirm
-                title="Xóa toàn bộ dữ liệu cục bộ?"
-                description="Dữ liệu hiện tại trên trình duyệt sẽ được làm trống."
-                okText="Xóa"
-                cancelText="Hủy"
-                onConfirm={handleResetData}
-              >
+              {permissions.canManageRbac && (
                 <Button
                   block
-                  danger
-                  type="text"
-                  icon={<RotateCcw size={15} />}
+                  size="small"
+                  icon={<ShieldCheck size={14} />}
+                  onClick={() => setRbacModalOpen(true)}
                   style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
                 >
-                  {!siderCollapsed && 'Xóa dữ liệu cục bộ'}
+                  {!siderCollapsed && 'Quản lý phân quyền'}
                 </Button>
-              </Popconfirm>
+              )}
+              {permissions.canEditMetadata && (
+                <Button
+                  block
+                  icon={<Settings size={15} />}
+                  onClick={() => setSettingsOpen(true)}
+                  style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                >
+                  {!siderCollapsed && 'Thông tin báo cáo'}
+                </Button>
+              )}
+              {permissions.canManageRbac && (
+                <Popconfirm
+                  title="Xóa toàn bộ dữ liệu cục bộ?"
+                  description="Dữ liệu hiện tại trên trình duyệt sẽ được làm trống."
+                  okText="Xóa"
+                  cancelText="Hủy"
+                  onConfirm={handleResetData}
+                >
+                  <Button
+                    block
+                    danger
+                    type="text"
+                    icon={<RotateCcw size={15} />}
+                    style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                  >
+                    {!siderCollapsed && 'Xóa dữ liệu cục bộ'}
+                  </Button>
+                </Popconfirm>
+              )}
             </div>
           </Sider>
         )}
@@ -648,12 +708,14 @@ const AppContent: React.FC<{
                   >
                     {firebaseUser ? 'Đồng bộ dữ liệu' : 'Đăng nhập & Đồng bộ'}
                   </Button>
-                  <Button
-                    icon={<TableProperties size={16} />}
-                    onClick={() => setQuickEntryOpen(true)}
-                  >
-                    Nhập liệu nhanh
-                  </Button>
+                  {permissions.canUseQuickEntry && (
+                    <Button
+                      icon={<TableProperties size={16} />}
+                      onClick={() => setQuickEntryOpen(true)}
+                    >
+                      Nhập liệu nhanh
+                    </Button>
+                  )}
                   <Button icon={<FileSpreadsheet size={16} />} onClick={handleExportExcel}>
                     Xuất Excel
                   </Button>
@@ -674,12 +736,26 @@ const AppContent: React.FC<{
                             ? void handleSyncData(false, workspaceId)
                             : void handleSignInGoogle(),
                       },
-                      {
-                        key: 'quick-entry',
-                        icon: <TableProperties size={15} />,
-                        label: 'Nhập liệu nhanh (Bảng Excel)',
-                        onClick: () => setQuickEntryOpen(true),
-                      },
+                      ...(permissions.canUseQuickEntry
+                        ? [
+                            {
+                              key: 'quick-entry',
+                              icon: <TableProperties size={15} />,
+                              label: 'Nhập liệu nhanh (Bảng Excel)',
+                              onClick: () => setQuickEntryOpen(true),
+                            },
+                          ]
+                        : []),
+                      ...(permissions.canManageRbac
+                        ? [
+                            {
+                              key: 'rbac',
+                              icon: <ShieldCheck size={15} />,
+                              label: 'Quản lý phân quyền',
+                              onClick: () => setRbacModalOpen(true),
+                            },
+                          ]
+                        : []),
                       {
                         key: 'excel',
                         icon: <FileSpreadsheet size={15} />,
@@ -692,12 +768,16 @@ const AppContent: React.FC<{
                         label: 'Xuất PDF (A4 Ngang)',
                         onClick: handlePrintPDF,
                       },
-                      {
-                        key: 'settings',
-                        icon: <Settings size={15} />,
-                        label: 'Thông tin báo cáo',
-                        onClick: () => setSettingsOpen(true),
-                      },
+                      ...(permissions.canEditMetadata
+                        ? [
+                            {
+                              key: 'settings',
+                              icon: <Settings size={15} />,
+                              label: 'Thông tin báo cáo',
+                              onClick: () => setSettingsOpen(true),
+                            },
+                          ]
+                        : []),
                     ],
                   }}
                 >
@@ -790,26 +870,87 @@ const AppContent: React.FC<{
           style={{ borderInlineEnd: 'none' }}
         />
         <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Button
-            block
-            icon={<Settings size={15} />}
-            onClick={() => {
-              setMobileDrawerOpen(false);
-              setSettingsOpen(true);
-            }}
+          <Tag
+            color={ROLE_META[currentRole].color}
+            style={{ margin: 0, textAlign: 'center', borderRadius: 8 }}
           >
-            Thông tin báo cáo
-          </Button>
-          <Popconfirm
-            title="Khôi phục dữ liệu mẫu?"
-            okText="Khôi phục"
-            cancelText="Hủy"
-            onConfirm={handleResetData}
-          >
-            <Button block danger icon={<RotateCcw size={15} />}>
-              Đặt lại dữ liệu mẫu
+            {ROLE_META[currentRole].label}
+          </Tag>
+          <Select
+            size="small"
+            value={workspaceId}
+            onChange={(val) => setWorkspaceId(val)}
+            options={DIEM_DANH_WORKSPACES.map((w) => ({
+              label: w.label,
+              value: w.id,
+            }))}
+            style={{ width: '100%' }}
+          />
+          {firebaseUser && !firebaseUser.isAnonymous ? (
+            <Button
+              block
+              size="small"
+              icon={<LogOut size={14} />}
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                void handleSignOut();
+              }}
+            >
+              {firebaseUser.email?.split('@')[0] || 'Đăng xuất'}
             </Button>
-          </Popconfirm>
+          ) : (
+            <Button
+              block
+              type="primary"
+              ghost
+              size="small"
+              icon={<LogIn size={14} />}
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                void handleSignInGoogle();
+              }}
+            >
+              Đăng nhập Google
+            </Button>
+          )}
+          {permissions.canManageRbac && (
+            <Button
+              block
+              size="small"
+              icon={<ShieldCheck size={14} />}
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setRbacModalOpen(true);
+              }}
+            >
+              Quản lý phân quyền
+            </Button>
+          )}
+          {permissions.canEditMetadata && (
+            <Button
+              block
+              icon={<Settings size={15} />}
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setSettingsOpen(true);
+              }}
+            >
+              Thông tin báo cáo
+            </Button>
+          )}
+          {permissions.canManageRbac && (
+            <Popconfirm
+              title="Xóa toàn bộ dữ liệu cục bộ?"
+              description="Dữ liệu hiện tại trên trình duyệt sẽ được làm trống."
+              okText="Xóa"
+              cancelText="Hủy"
+              onConfirm={handleResetData}
+            >
+              <Button block danger icon={<RotateCcw size={15} />}>
+                Xóa dữ liệu cục bộ
+              </Button>
+            </Popconfirm>
+          )}
         </div>
       </Drawer>
 
@@ -841,11 +982,21 @@ const AppContent: React.FC<{
       <QuickEntryModal
         open={quickEntryOpen}
         data={data}
+        permissions={permissions}
         onApply={(nextData) => {
+          setMemberOverrides((prevOv) => computeMemberOverrides(nextData.members, prevOv));
           setData(nextData);
           setQuickEntryOpen(false);
         }}
         onCancel={() => setQuickEntryOpen(false)}
+      />
+
+      {/* RBAC Manager Modal (Admin Only) */}
+      <RbacManagerModal
+        open={rbacModalOpen}
+        users={rbacUsers}
+        onChangeUsers={setRbacUsers}
+        onCancel={() => setRbacModalOpen(false)}
       />
 
       {/* Hidden A4 Landscape Print Container */}

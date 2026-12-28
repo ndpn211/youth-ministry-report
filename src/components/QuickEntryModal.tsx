@@ -53,6 +53,7 @@ import type {
   TaskPriority,
   TaskStatus,
 } from '../types/report';
+import type { RolePermissions } from '../services/rbacStorage';
 import { createId } from '../utils/format';
 
 const { Text } = Typography;
@@ -60,6 +61,7 @@ const { Text } = Typography;
 interface QuickEntryModalProps {
   open: boolean;
   data: ReportData;
+  permissions?: RolePermissions;
   onApply: (nextData: ReportData) => void;
   onCancel: () => void;
 }
@@ -67,6 +69,7 @@ interface QuickEntryModalProps {
 export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   open,
   data,
+  permissions,
   onApply,
   onCancel,
 }) => {
@@ -78,9 +81,34 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
   const [pasteCategory, setPasteCategory] = useState<MemberCategory>('Sinh viên');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const isTabAllowed = (key: string) => {
+    if (!permissions) return true;
+    switch (key) {
+      case 'members':
+      case 'care':
+        return permissions.canEditSlide1;
+      case 'events':
+      case 'tasks':
+        return permissions.canEditSlide3;
+      case 'budgets':
+        return permissions.canEditSlide4;
+      case 'goals':
+        return permissions.canEditSlide5;
+      case 'metrics':
+        return permissions.canManageRbac;
+      default:
+        return false;
+    }
+  };
+
   useEffect(() => {
     if (open) {
       setDraft(JSON.parse(JSON.stringify(data)) as ReportData);
+      const tabOrder = ['members', 'events', 'tasks', 'budgets', 'goals', 'care', 'metrics'];
+      if (!isTabAllowed(activeSheet)) {
+        const firstAllowed = tabOrder.find((k) => isTabAllowed(k));
+        if (firstAllowed) setActiveSheet(firstAllowed);
+      }
     }
   }, [open, data]);
 
@@ -373,28 +401,34 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
               </span>
             </Space>
             <Space wrap>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls"
-                style={{ display: 'none' }}
-                onChange={handleImportExcelFile}
-              />
-              <Button
-                size="small"
-                icon={<Upload size={14} />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Nạp từ file Excel (.xlsx)
-              </Button>
-              <Button
-                size="small"
-                icon={<ClipboardPaste size={14} />}
-                onClick={() => setPasteModalOpen(true)}
-              >
-                Dán nhanh từ Word / Excel
-              </Button>
-              {activeSheet !== 'metrics' && (
+              {(!permissions || permissions.canManageRbac) && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    style={{ display: 'none' }}
+                    onChange={handleImportExcelFile}
+                  />
+                  <Button
+                    size="small"
+                    icon={<Upload size={14} />}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Nạp từ file Excel (.xlsx)
+                  </Button>
+                </>
+              )}
+              {(!permissions || permissions.canEditSlide1) && (
+                <Button
+                  size="small"
+                  icon={<ClipboardPaste size={14} />}
+                  onClick={() => setPasteModalOpen(true)}
+                >
+                  Dán nhanh từ Word / Excel
+                </Button>
+              )}
+              {activeSheet !== 'metrics' && isTabAllowed(activeSheet) && (
                 <Button
                   size="small"
                   type="dashed"
@@ -1138,7 +1172,7 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
                 />
               ),
             },
-          ]}
+          ].filter((tab) => isTabAllowed(tab.key))}
         />
       </Modal>
 
