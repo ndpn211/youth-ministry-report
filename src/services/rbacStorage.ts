@@ -134,7 +134,7 @@ export function applyMemberOverrides(
   const syncedIds = new Set(syncedMembers.map((m) => m.id));
   const merged = syncedMembers.map((m) => {
     const ov = overrides[m.id];
-    return ov ? { ...m, ...ov } : m;
+    return ov?.category ? { ...m, category: ov.category } : m;
   });
 
   // Preserve any manually added members (created directly inside youth-ministry-report)
@@ -145,7 +145,9 @@ export function applyMemberOverrides(
 }
 
 /**
- * Extracts overrides from updated members relative to base members so edits persist across syncs.
+ * Extracts only the report-specific "Phân loại danh sách" (category) override
+ * so all original fields from Diem-danh-test (role, status, group, note, phone, etc.)
+ * are never overwritten on sync.
  */
 export function computeMemberOverrides(
   nextMembers: Member[],
@@ -153,15 +155,9 @@ export function computeMemberOverrides(
 ): Record<string, MemberOverride> {
   const nextOverrides = { ...currentOverrides };
   nextMembers.forEach((m) => {
-    // Only persist report-specific classification & role overrides for synced members;
-    // keep phone, fullName, birthYear, and schoolOrJob sourced directly from Diem-danh-test.
     if (!m.id.startsWith('mem-')) {
       nextOverrides[m.id] = {
         category: m.category,
-        group: m.group,
-        role: m.role,
-        status: m.status,
-        note: m.note,
       };
     }
   });

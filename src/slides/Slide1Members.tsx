@@ -162,7 +162,9 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
     const values = await form.validateFields();
     if (editingMember) {
       onChange(
-        members.map((m) => (m.id === editingMember.id ? { ...editingMember, ...values } : m)),
+        members.map((m) =>
+          m.id === editingMember.id ? { ...editingMember, category: values.category } : m,
+        ),
       );
     } else {
       const newMember: Member = {
@@ -560,7 +562,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       <Modal
         title={
           editingMember
-            ? 'Phân loại & Cập nhật vai trò thành viên'
+            ? 'Phân loại danh sách thành viên'
             : 'Thêm thành viên mới'
         }
         open={modalOpen}
@@ -574,35 +576,52 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
           <div
             style={{
               marginTop: 10,
-              marginBottom: 14,
-              padding: '10px 14px',
-              borderRadius: 10,
-              background: 'var(--bg-subtle, rgba(148, 163, 184, 0.08))',
+              marginBottom: 16,
+              padding: '12px 14px',
+              borderRadius: 14,
+              background: 'var(--surface-subtle, rgba(148, 163, 184, 0.08))',
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
+            <div style={{ fontWeight: 700, fontSize: 15.5, marginBottom: 6 }}>
               {editingMember.fullName}
             </div>
-            <Space wrap size={12}>
-              <Text type="secondary" style={{ fontSize: 12.5 }}>
+            <Space wrap size={[12, 4]} style={{ fontSize: 12.5 }}>
+              <Text type="secondary">
+                Tổ: <Text strong>{editingMember.group}</Text>
+              </Text>
+              <Text type="secondary">
+                Vai trò: <Text strong>{editingMember.role}</Text>
+              </Text>
+              <Text type="secondary">
+                Trạng thái: <Text strong>{editingMember.status}</Text>
+              </Text>
+              <Text type="secondary">
                 SĐT: <Text strong>{editingMember.phone || 'Chưa có'}</Text>
               </Text>
               {editingMember.birthYear && (
-                <Text type="secondary" style={{ fontSize: 12.5 }}>
+                <Text type="secondary">
                   Năm sinh: <Text strong>{editingMember.birthYear}</Text>
                 </Text>
               )}
-              {editingMember.schoolOrJob && (
-                <Text type="secondary" style={{ fontSize: 12.5 }}>
-                  {editingMember.schoolOrJob}
-                </Text>
-              )}
             </Space>
+            {editingMember.note && (
+              <div style={{ marginTop: 6, fontSize: 12 }}>
+                <Text type="secondary">Ghi chú (Điểm danh): {editingMember.note}</Text>
+              </div>
+            )}
           </div>
         )}
 
         <Form form={form} layout="vertical" style={{ marginTop: editingMember ? 4 : 12 }}>
+          <Form.Item
+            name="category"
+            label="Phân loại danh sách (lưu riêng trên Báo cáo)"
+            rules={[{ required: true, message: 'Chọn phân loại danh sách' }]}
+          >
+            <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
+          </Form.Item>
+
           {!editingMember && (
             <>
               <Row gutter={12}>
@@ -633,71 +652,52 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                   </Form.Item>
                 </Col>
               </Row>
+              <Row gutter={12}>
+                <Col span={8}>
+                  <Form.Item
+                    name="role"
+                    label="Vai trò"
+                    rules={[{ required: true, message: 'Chọn vai trò' }]}
+                  >
+                    <Select
+                      showSearch
+                      options={roleOptions.map((r) => ({ label: r, value: r }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
+                  <Form.Item
+                    name="group"
+                    label="Tổ / Nhóm"
+                    rules={[{ required: true, message: 'Chọn tổ / nhóm' }]}
+                  >
+                    <Select
+                      showSearch
+                      options={MEMBER_GROUPS.map((g) => ({ label: g, value: g }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
+                  <Form.Item
+                    name="status"
+                    label="Trạng thái"
+                    rules={[{ required: true, message: 'Chọn trạng thái' }]}
+                  >
+                    <Select
+                      options={[
+                        { label: 'Đang sinh hoạt', value: 'Đang sinh hoạt' },
+                        { label: 'Mới', value: 'Mới' },
+                        { label: 'Tạm vắng', value: 'Tạm vắng' },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Form.Item name="note" label="Ghi chú">
+                <Input.TextArea rows={2} placeholder="Thông tin bổ sung (nếu có)" />
+              </Form.Item>
             </>
           )}
-
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item
-                name="role"
-                label="Vai trò"
-                rules={[{ required: true, message: 'Chọn vai trò' }]}
-              >
-                <Select
-                  showSearch
-                  options={roleOptions.map((r) => ({ label: r, value: r }))}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="category"
-                label="Phân loại danh sách"
-                rules={[{ required: true, message: 'Chọn phân loại' }]}
-              >
-                <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item
-                name="group"
-                label="Tổ / Nhóm"
-                rules={[{ required: true, message: 'Chọn tổ / nhóm' }]}
-              >
-                <Select
-                  showSearch
-                  options={Array.from(
-                    new Set([
-                      ...MEMBER_GROUPS,
-                      ...(editingMember?.group ? [editingMember.group] : []),
-                    ]),
-                  ).map((g) => ({ label: g, value: g }))}
-                />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="status"
-                label="Trạng thái"
-                rules={[{ required: true, message: 'Chọn trạng thái' }]}
-              >
-                <Select
-                  options={[
-                    { label: 'Đang sinh hoạt', value: 'Đang sinh hoạt' },
-                    { label: 'Mới', value: 'Mới' },
-                    { label: 'Tạm vắng', value: 'Tạm vắng' },
-                  ]}
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Form.Item name="note" label="Ghi chú báo cáo">
-            <Input.TextArea rows={2} placeholder="Thông tin bổ sung (nếu có)" />
-          </Form.Item>
         </Form>
       </Modal>
     </div>
