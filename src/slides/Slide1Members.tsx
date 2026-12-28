@@ -517,66 +517,134 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
 
       {/* Add / Edit Member Modal */}
       <Modal
-        title={editingMember ? 'Cập nhật thông tin thành viên' : 'Thêm thành viên mới'}
+        title={
+          editingMember
+            ? 'Phân loại & Cập nhật vai trò thành viên'
+            : 'Thêm thành viên mới'
+        }
         open={modalOpen}
         onOk={handleSave}
         onCancel={() => setModalOpen(false)}
-        okText="Lưu thông tin"
+        okText="Lưu"
         cancelText="Hủy"
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
+        {editingMember && (
+          <div
+            style={{
+              marginTop: 10,
+              marginBottom: 14,
+              padding: '10px 14px',
+              borderRadius: 10,
+              background: 'var(--bg-subtle, rgba(148, 163, 184, 0.08))',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
+              {editingMember.fullName}
+            </div>
+            <Space wrap size={12}>
+              <Text type="secondary" style={{ fontSize: 12.5 }}>
+                SĐT: <Text strong>{editingMember.phone || 'Chưa có'}</Text>
+              </Text>
+              {editingMember.birthYear && (
+                <Text type="secondary" style={{ fontSize: 12.5 }}>
+                  Năm sinh: <Text strong>{editingMember.birthYear}</Text>
+                </Text>
+              )}
+              {editingMember.schoolOrJob && (
+                <Text type="secondary" style={{ fontSize: 12.5 }}>
+                  {editingMember.schoolOrJob}
+                </Text>
+              )}
+            </Space>
+          </div>
+        )}
+
+        <Form form={form} layout="vertical" style={{ marginTop: editingMember ? 4 : 12 }}>
+          {!editingMember && (
+            <>
+              <Row gutter={12}>
+                <Col span={14}>
+                  <Form.Item
+                    name="fullName"
+                    label="Họ và Tên"
+                    rules={[{ required: true, message: 'Vui lòng nhập họ và tên' }]}
+                  >
+                    <Input placeholder="Ví dụ: Nguyễn Văn An" />
+                  </Form.Item>
+                </Col>
+                <Col span={10}>
+                  <Form.Item name="phone" label="Số điện thoại">
+                    <Input placeholder="09xx xxx xxx" />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item name="joinDate" label="Ngày tham gia">
+                    <Input type="date" />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="schoolOrJob" label="Trường học / Nơi làm việc / Phòng NSV">
+                    <Input placeholder="ĐH Bách Khoa / Phòng NSV..." />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </>
+          )}
+
           <Row gutter={12}>
-            <Col span={14}>
-              <Form.Item
-                name="fullName"
-                label="Họ và Tên"
-                rules={[{ required: true, message: 'Vui lòng nhập họ và tên' }]}
-              >
-                <Input placeholder="Ví dụ: Nguyễn Văn An" />
-              </Form.Item>
-            </Col>
-            <Col span={10}>
+            <Col span={12}>
               <Form.Item
                 name="category"
                 label="Phân loại danh sách"
-                rules={[{ required: true }]}
+                rules={[{ required: true, message: 'Chọn phân loại' }]}
               >
                 <Select options={MEMBER_CATEGORIES.map((c) => ({ label: c, value: c }))} />
               </Form.Item>
             </Col>
+            <Col span={12}>
+              <Form.Item
+                name="role"
+                label="Vai trò"
+                rules={[{ required: true, message: 'Chọn vai trò' }]}
+              >
+                <Select
+                  showSearch
+                  options={Array.from(
+                    new Set([...MEMBER_ROLES, ...(editingMember?.role ? [editingMember.role] : [])]),
+                  ).map((r) => ({ label: r, value: r }))}
+                />
+              </Form.Item>
+            </Col>
           </Row>
+
           <Row gutter={12}>
             <Col span={12}>
               <Form.Item
-                name="phone"
-                label="Số điện thoại"
-                rules={[{ required: true, message: 'Vui lòng nhập SĐT' }]}
+                name="group"
+                label="Tổ / Nhóm"
+                rules={[{ required: true, message: 'Chọn tổ / nhóm' }]}
               >
-                <Input placeholder="09xx xxx xxx" />
+                <Select
+                  showSearch
+                  options={Array.from(
+                    new Set([
+                      ...MEMBER_GROUPS,
+                      ...(editingMember?.group ? [editingMember.group] : []),
+                    ]),
+                  ).map((g) => ({ label: g, value: g }))}
+                />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="joinDate" label="Ngày tham gia">
-                <Input type="date" />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item name="group" label="Tổ / Nhóm" rules={[{ required: true }]}>
-                <Select options={MEMBER_GROUPS.map((g) => ({ label: g, value: g }))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="role" label="Vai trò" rules={[{ required: true }]}>
-                <Select options={MEMBER_ROLES.map((r) => ({ label: r, value: r }))} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}>
+              <Form.Item
+                name="status"
+                label="Trạng thái"
+                rules={[{ required: true, message: 'Chọn trạng thái' }]}
+              >
                 <Select
                   options={[
                     { label: 'Đang sinh hoạt', value: 'Đang sinh hoạt' },
@@ -586,17 +654,9 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                 />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item
-                name="schoolOrJob"
-                label="Trường học / Nơi làm việc / Phòng NSV"
-                rules={[{ required: true, message: 'Nhập trường, công việc hoặc phòng' }]}
-              >
-                <Input placeholder="ĐH Bách Khoa / Phòng NSV..." />
-              </Form.Item>
-            </Col>
           </Row>
-          <Form.Item name="note" label="Ghi chú">
+
+          <Form.Item name="note" label="Ghi chú báo cáo">
             <Input.TextArea rows={2} placeholder="Thông tin bổ sung (nếu có)" />
           </Form.Item>
         </Form>

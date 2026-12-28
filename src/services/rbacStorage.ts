@@ -153,16 +153,14 @@ export function computeMemberOverrides(
 ): Record<string, MemberOverride> {
   const nextOverrides = { ...currentOverrides };
   nextMembers.forEach((m) => {
-    // Persist key classification & editable fields for synced members
+    // Only persist report-specific classification & role overrides for synced members;
+    // keep phone, fullName, birthYear, and schoolOrJob sourced directly from Diem-danh-test.
     if (!m.id.startsWith('mem-')) {
       nextOverrides[m.id] = {
-        fullName: m.fullName,
-        phone: m.phone,
         category: m.category,
         group: m.group,
         role: m.role,
         status: m.status,
-        schoolOrJob: m.schoolOrJob,
         note: m.note,
       };
     }
