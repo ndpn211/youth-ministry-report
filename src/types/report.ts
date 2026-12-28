@@ -136,6 +136,39 @@ export interface CareRewardConfig {
   rewardTitle: string;
 }
 
+export type MeetingMinuteStatus = 'Nháp' | 'Đã chốt';
+
+export interface MeetingActionItem {
+  id: string;
+  title: string;
+  assignee: string;
+  deadline: string;
+  completed: boolean;
+  carriedFromDate?: string;
+}
+
+export interface MeetingSnapshot {
+  totalYouth: number;
+  presentCount: number;
+  absentCount: number;
+  weekLabel?: string;
+}
+
+export interface MeetingMinute {
+  id: string;
+  title: string;
+  meetingDate: string; // YYYY-MM-DD
+  chairperson: string;
+  attendees: string[];
+  status: MeetingMinuteStatus;
+  discussion: string;
+  decisions: string;
+  actionItems: MeetingActionItem[];
+  snapshot?: MeetingSnapshot;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ReportData {
   metadata: ReportMetadata;
   members: Member[];
@@ -146,6 +179,7 @@ export interface ReportData {
   goals: MinistryGoal[];
   careConfig: CareRewardConfig;
   careRecords: StudentCareRecord[];
+  meetingMinutes?: MeetingMinute[];
 }
 
 export type SlideKey =

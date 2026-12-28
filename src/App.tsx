@@ -23,6 +23,7 @@ import {
   BarChart3,
   CalendarDays,
   FileSpreadsheet,
+  FileText,
   HeartHandshake,
   LogIn,
   LogOut,
@@ -43,6 +44,7 @@ import {
 } from 'lucide-react';
 import { TnsvLogo } from './components/TnsvLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { MeetingMinutesView } from './components/MeetingMinutesView';
 import { SLIDE_DEFINITIONS } from './data/mockData';
 import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
 import {
@@ -113,6 +115,7 @@ const AppContent: React.FC<{
   const [data, setData] = useState<ReportData>(() => loadReportDataSync());
   const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
   const [slide1SubTab, setSlide1SubTab] = useState<'members' | 'care'>('members');
+  const [slide3SubTab, setSlide3SubTab] = useState<'events' | 'minutes'>('events');
   const [siderCollapsed, setSiderCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [presentationOpen, setPresentationOpen] = useState<boolean>(false);
@@ -416,8 +419,30 @@ const AppContent: React.FC<{
         );
       case 2:
         return (
-          <Slide3Events
-            events={data.events}
+          <div>
+            <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
+              <Space size={6}>
+                <Button
+                  size="small"
+                  type={slide3SubTab === 'events' ? 'primary' : 'default'}
+                  icon={<CalendarDays size={13} />}
+                  onClick={() => setSlide3SubTab('events')}
+                >
+                  Hoạt động & Phối hợp
+                </Button>
+                <Button
+                  size="small"
+                  type={slide3SubTab === 'minutes' ? 'primary' : 'default'}
+                  icon={<FileText size={13} />}
+                  onClick={() => setSlide3SubTab('minutes')}
+                >
+                  Biên bản họp ({(data.meetingMinutes || []).length})
+                </Button>
+              </Space>
+            </div>
+            {slide3SubTab === 'events' ? (
+              <Slide3Events
+                events={data.events}
             tasks={data.tasks}
             budgets={data.budgets}
             onChangeEvents={(events) => setData((prev) => ({ ...prev, events }))}
@@ -494,6 +519,20 @@ const AppContent: React.FC<{
             }}
             isPresentation={isPresentation || !permissions.canEditSlide3}
           />
+            ) : (
+              <MeetingMinutesView
+                minutes={data.meetingMinutes || []}
+                members={data.members}
+                metrics={data.metrics}
+                weekLabel={data.careConfig.weekLabel}
+                metadata={data.metadata}
+                onChange={(meetingMinutes) =>
+                  setData((prev) => ({ ...prev, meetingMinutes }))
+                }
+                isPresentation={isPresentation || !permissions.canEditSlide3}
+              />
+            )}
+          </div>
         );
       case 3:
         return (

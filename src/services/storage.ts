@@ -47,6 +47,7 @@ function normalizeReportData(parsed: Partial<ReportData>): ReportData {
     goals: Array.isArray(parsed.goals) ? parsed.goals : [],
     careConfig: { ...EMPTY_REPORT_DATA.careConfig, ...parsed.careConfig },
     careRecords: Array.isArray(parsed.careRecords) ? parsed.careRecords : [],
+    meetingMinutes: Array.isArray(parsed.meetingMinutes) ? parsed.meetingMinutes : [],
   };
 }
 

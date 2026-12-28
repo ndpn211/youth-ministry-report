@@ -135,4 +135,5 @@ export const EMPTY_REPORT_DATA: ReportData = {
     rewardTitle: 'Phần thưởng khích lệ đạt tiêu chí tuần',
   },
   careRecords: [],
+  meetingMinutes: [],
 };
