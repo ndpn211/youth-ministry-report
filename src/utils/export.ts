@@ -46,6 +46,7 @@ export function exportReportToExcel(data: ReportData): void {
     'Tham gia trung bình': m.avgAttendance,
     'Sinh viên mới': m.newStudents,
     'Tỷ lệ duy trì (%)': m.retentionRate,
+    ...(m.extraMetrics || {}),
   }));
   const ws2 = XLSX.utils.json_to_sheet(sheet2Rows);
   ws2['!cols'] = [
@@ -55,6 +56,9 @@ export function exportReportToExcel(data: ReportData): void {
     { wch: 22 },
     { wch: 16 },
     { wch: 18 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 16 },
   ];
   XLSX.utils.book_append_sheet(wb, ws2, 'So_Lieu');
 

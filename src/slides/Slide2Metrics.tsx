@@ -12,11 +12,17 @@ import {
   Typography,
 } from 'antd';
 import {
+  Area,
+  AreaChart,
   Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Legend,
   Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -26,6 +32,7 @@ import {
   Activity,
   CloudOff,
   RefreshCw,
+  TrendingDown,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -33,6 +40,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { SLIDE_DEFINITIONS } from '../data/mockData';
+import { getMemberAge } from '../services/attendanceApi';
 import type { AttendanceMetric, Member } from '../types/report';
 import { SlideHeader } from '../components/SlideHeader';
 
@@ -49,6 +57,28 @@ interface Slide2MetricsProps {
   isPresentation?: boolean;
 }
 
+const DONUT_COLORS = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#0ea5e9', '#ec4899'];
+
+function inferAgeBracket(member: Member): string {
+  const age = getMemberAge(member);
+  if (age !== null) {
+    if (age <= 18) return '≤ 18 tuổi';
+    if (age <= 22) return '19–22 tuổi';
+    if (age <= 28) return '23–28 tuổi';
+    return '29–35 tuổi';
+  }
+  if (member.role === 'Sinh viên năm nhất' || member.category === 'Nhà sinh viên') {
+    return '19–22 tuổi';
+  }
+  if (member.category === 'Sinh viên') {
+    return '19–22 tuổi';
+  }
+  if (member.category === 'Thanh niên') {
+    return '23–28 tuổi';
+  }
+  return '23–28 tuổi';
+}
+
 export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   metrics,
   members,
@@ -59,70 +89,162 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   onSync,
   isPresentation = false,
 }) => {
-  const [viewMode, setViewMode] = useState<'month' | 'quarter'>('month');
+  const [viewMode, setViewMode] = useState<'month' | 'quarter' | 'year'>('month');
 
-  const kpis = useMemo(() => {
-    if (metrics.length === 0) {
-      return {
-        totalRegistered: members.length,
-        avgAttendance: 0,
-        retentionRate: 0,
-        totalNewStudents: members.filter((m) => m.status === 'Mới').length,
-        growthPct: 0,
-      };
-    }
-    const first = metrics[0];
-    const latest = metrics[metrics.length - 1];
-    const avgAttendance = Math.round(
-      metrics.reduce((sum, m) => sum + m.avgAttendance, 0) / metrics.length,
-    );
-    const avgRetention = Math.round(
-      metrics.reduce((sum, m) => sum + m.retentionRate, 0) / metrics.length,
-    );
-    const totalNewStudents = metrics.reduce((sum, m) => sum + m.newStudents, 0);
-    const growthPct =
-      first.totalRegistered > 0
-        ? Math.round(((latest.totalRegistered - first.totalRegistered) / first.totalRegistered) * 100)
-        : 0;
+  // 1. Filter members strictly <= 35 years old for TNSV analytics
+  const youthMembers = useMemo(() => {
+    return members.filter((m) => {
+      const age = getMemberAge(m);
+      return age === null || age <= 35;
+    });
+  }, [members]);
 
-    return {
-      totalRegistered: latest.totalRegistered,
-      avgAttendance,
-      retentionRate: avgRetention,
-      totalNewStudents,
-      growthPct,
-    };
-  }, [metrics, members]);
+  // Group & Age distributions for Donut charts
+  const groupDistribution = useMemo(() => {
+    const counts = new Map<string, number>();
+    youthMembers.forEach((m) => {
+      counts.set(m.group, (counts.get(m.group) || 0) + 1);
+    });
+    return Array.from(counts.entries()).map(([name, value]) => ({ name, value }));
+  }, [youthMembers]);
 
+  const ageDistribution = useMemo(() => {
+    const order = ['≤ 18 tuổi', '19–22 tuổi', '23–28 tuổi', '29–35 tuổi'];
+    const counts = new Map<string, number>(order.map((b) => [b, 0]));
+    youthMembers.forEach((m) => {
+      const bracket = inferAgeBracket(m);
+      counts.set(bracket, (counts.get(bracket) || 0) + 1);
+    });
+    return order
+      .map((name) => ({ name, value: counts.get(name) || 0 }))
+      .filter((item) => item.value > 0);
+  }, [youthMembers]);
+
+  // Aggregate metrics by Tháng / Quý / Năm
   const chartData = useMemo(() => {
     if (viewMode === 'month') {
       return metrics;
     }
-    const quarters: Array<'Q1' | 'Q2' | 'Q3' | 'Q4'> = ['Q1', 'Q2', 'Q3', 'Q4'];
-    return quarters.map((q) => {
-      const items = metrics.filter((m) => m.quarter === q);
-      if (items.length === 0) {
+    if (viewMode === 'quarter') {
+      const quarters: Array<'Q1' | 'Q2' | 'Q3' | 'Q4'> = ['Q1', 'Q2', 'Q3', 'Q4'];
+      return quarters.map((q) => {
+        const items = metrics.filter((m) => m.quarter === q);
+        if (items.length === 0) {
+          return {
+            id: q,
+            period: q.replace('Q', 'Quý '),
+            quarter: q,
+            totalRegistered: 0,
+            avgAttendance: 0,
+            newStudents: 0,
+            retentionRate: 0,
+          };
+        }
+        const extraSum: Record<string, number> = {};
+        items.forEach((item) => {
+          if (!item.extraMetrics) return;
+          Object.entries(item.extraMetrics).forEach(([k, v]) => {
+            extraSum[k] = (extraSum[k] || 0) + v;
+          });
+        });
         return {
-          period: q,
-          totalRegistered: 0,
-          avgAttendance: 0,
-          newStudents: 0,
-          retentionRate: 0,
+          id: q,
+          period: q.replace('Q', 'Quý '),
+          quarter: q,
+          totalRegistered: items[items.length - 1].totalRegistered,
+          avgAttendance: Math.round(
+            items.reduce((s, i) => s + i.avgAttendance, 0) / items.length,
+          ),
+          newStudents: items.reduce((s, i) => s + i.newStudents, 0),
+          retentionRate: Math.round(
+            items.reduce((s, i) => s + i.retentionRate, 0) / items.length,
+          ),
+          extraMetrics: Object.keys(extraSum).length > 0 ? extraSum : undefined,
         };
-      }
-      return {
-        period: q.replace('Q', 'Quý '),
-        totalRegistered: items[items.length - 1].totalRegistered,
-        avgAttendance: Math.round(
-          items.reduce((s, i) => s + i.avgAttendance, 0) / items.length,
-        ),
-        newStudents: items.reduce((s, i) => s + i.newStudents, 0),
-        retentionRate: Math.round(
-          items.reduce((s, i) => s + i.retentionRate, 0) / items.length,
-        ),
-      };
+      });
+    }
+
+    // Year summary
+    if (metrics.length === 0) return [];
+    const extraYear: Record<string, number> = {};
+    metrics.forEach((item) => {
+      if (!item.extraMetrics) return;
+      Object.entries(item.extraMetrics).forEach(([k, v]) => {
+        extraYear[k] = (extraYear[k] || 0) + v;
+      });
     });
+    return [
+      {
+        id: 'year-2026',
+        period: 'Cả năm',
+        quarter: 'Q4' as const,
+        totalRegistered: metrics[metrics.length - 1].totalRegistered,
+        avgAttendance: Math.round(
+          metrics.reduce((s, i) => s + i.avgAttendance, 0) / metrics.length,
+        ),
+        newStudents: metrics.reduce((s, i) => s + i.newStudents, 0),
+        retentionRate: Math.round(
+          metrics.reduce((s, i) => s + i.retentionRate, 0) / metrics.length,
+        ),
+        extraMetrics: Object.keys(extraYear).length > 0 ? extraYear : undefined,
+      },
+    ];
   }, [metrics, viewMode]);
+
+  // 4 Core KPIs with period-over-period comparison
+  const kpis = useMemo(() => {
+    if (chartData.length === 0) {
+      return {
+        totalRegistered: youthMembers.length,
+        regDeltaPct: 0,
+        avgAttendance: 0,
+        attDeltaPct: 0,
+        retentionRate: 0,
+        retDelta: 0,
+        totalNewStudents: youthMembers.filter((m) => m.status === 'Mới').length,
+        newDeltaPct: 0,
+      };
+    }
+
+    const latest = chartData[chartData.length - 1];
+    const prev = chartData.length > 1 ? chartData[chartData.length - 2] : latest;
+
+    const calcPctDelta = (curr: number, before: number) =>
+      before > 0 ? Math.round(((curr - before) / before) * 100) : 0;
+
+    return {
+      totalRegistered: latest.totalRegistered,
+      regDeltaPct: calcPctDelta(latest.totalRegistered, prev.totalRegistered),
+      avgAttendance: latest.avgAttendance,
+      attDeltaPct: calcPctDelta(latest.avgAttendance, prev.avgAttendance),
+      retentionRate: latest.retentionRate,
+      retDelta: latest.retentionRate - prev.retentionRate,
+      totalNewStudents: chartData.reduce((s, m) => s + m.newStudents, 0),
+      newDeltaPct: calcPctDelta(latest.newStudents, prev.newStudents),
+    };
+  }, [chartData, youthMembers]);
+
+  // Extra dynamic numeric columns from API JSON
+  const extraMetricsSummary = useMemo(() => {
+    const totals = new Map<string, number>();
+    const latestVals = new Map<string, number>();
+
+    chartData.forEach((row) => {
+      if (!row.extraMetrics) return;
+      Object.entries(row.extraMetrics).forEach(([key, val]) => {
+        totals.set(key, (totals.get(key) || 0) + val);
+        latestVals.set(key, val);
+      });
+    });
+
+    return Array.from(totals.entries()).map(([name, total]) => ({
+      name,
+      total,
+      latest: latestVals.get(name) || 0,
+    }));
+  }, [chartData]);
+
+  const chartHeight = isPresentation ? 205 : 230;
 
   return (
     <div>
@@ -131,12 +253,16 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         isPresentation={isPresentation}
         extra={
           <Space wrap>
+            <Tag color="geekblue" style={{ borderRadius: 999, margin: 0, fontWeight: 600 }}>
+              TNSV ≤ 35 tuổi ({youthMembers.length} HS)
+            </Tag>
             <Segmented
               value={viewMode}
-              onChange={(val) => setViewMode(val as 'month' | 'quarter')}
+              onChange={(val) => setViewMode(val as 'month' | 'quarter' | 'year')}
               options={[
-                { label: 'Theo Tháng', value: 'month' },
-                { label: 'Theo Quý', value: 'quarter' },
+                { label: 'Tháng', value: 'month' },
+                { label: 'Quý', value: 'quarter' },
+                { label: 'Năm', value: 'year' },
               ]}
             />
             {!isPresentation && (
@@ -153,7 +279,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         }
       />
 
-      {/* API Connection Status Banner */}
+      {/* API Status Banner */}
       {!isPresentation && (
         <div style={{ marginBottom: 14 }}>
           {apiConnected ? (
@@ -162,7 +288,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               icon={<Wifi size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
               style={{ borderRadius: 999, padding: '3px 12px' }}
             >
-              Đã đồng bộ tự động từ App điểm danh
+              Đã đồng bộ tự động từ App điểm danh (Chế độ chỉ đọc)
               {lastSyncedAt ? ` • Cập nhật lúc ${lastSyncedAt}` : ''}
             </Tag>
           ) : (
@@ -174,8 +300,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               message={
                 <span style={{ fontSize: 12.5 }}>
                   <strong>{syncMessage || 'Chưa kết nối API điểm danh'}</strong> — Đang hiển thị
-                  dữ liệu cache / mẫu gần nhất. Cấu hình biến{' '}
-                  <code>VITE_ATTENDANCE_API_URL</code> để đồng bộ tự động.
+                  dữ liệu cache / mẫu gần nhất (đã lọc ≤ 35 tuổi).
                 </span>
               }
             />
@@ -183,193 +308,324 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         </div>
       )}
 
-      {/* 4 KPI Cards */}
-      <Row gutter={[14, 14]} style={{ marginBottom: 18 }}>
+      {/* 4 Core KPI Cards */}
+      <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
         <Col xs={12} lg={6}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
+          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 15 } }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
-                Tổng quân số
+              <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Tổng quân số TNSV
               </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(37, 99, 235, 0.12)',
-                  color: '#2563eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Users size={18} />
-              </div>
+              <Users size={17} color="#2563eb" />
             </div>
             <Statistic
               value={kpis.totalRegistered}
               suffix="người"
-              valueStyle={{ fontWeight: 800, fontSize: 26, marginTop: 6 }}
+              valueStyle={{ fontWeight: 800, fontSize: 23, marginTop: 4 }}
             />
-            <Tag color="blue" style={{ marginTop: 8, borderRadius: 999 }}>
-              <TrendingUp size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-              +{kpis.growthPct}% so với đầu năm
+            <Tag
+              color={kpis.regDeltaPct >= 0 ? 'blue' : 'red'}
+              style={{ marginTop: 6, borderRadius: 999 }}
+            >
+              {kpis.regDeltaPct >= 0 ? (
+                <TrendingUp size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+              ) : (
+                <TrendingDown size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+              )}
+              {kpis.regDeltaPct >= 0 ? `+${kpis.regDeltaPct}%` : `${kpis.regDeltaPct}%`} so với kỳ
+              trước
             </Tag>
           </Card>
         </Col>
 
         <Col xs={12} lg={6}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
+          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 15 } }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
-                Tham gia trung bình
+              <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Tham gia (Điểm danh)
               </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: '#10b981',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <UserCheck size={18} />
-              </div>
+              <UserCheck size={17} color="#10b981" />
             </div>
             <Statistic
               value={kpis.avgAttendance}
-              suffix="người/tuần"
-              valueStyle={{ fontWeight: 800, fontSize: 26, marginTop: 6 }}
+              suffix="người"
+              valueStyle={{ fontWeight: 800, fontSize: 23, marginTop: 4 }}
             />
-            <Tag color="success" style={{ marginTop: 8, borderRadius: 999 }}>
-              Sinh hoạt Chúa Nhật hàng tuần
+            <Tag
+              color={kpis.attDeltaPct >= 0 ? 'success' : 'warning'}
+              style={{ marginTop: 6, borderRadius: 999 }}
+            >
+              {kpis.attDeltaPct >= 0 ? `+${kpis.attDeltaPct}%` : `${kpis.attDeltaPct}%`} so với kỳ
+              trước
             </Tag>
           </Card>
         </Col>
 
         <Col xs={12} lg={6}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
+          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 15 } }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
-                Tỷ lệ duy trì
+              <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Tỷ lệ chuyên cần
               </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(245, 158, 11, 0.12)',
-                  color: '#f59e0b',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Activity size={18} />
-              </div>
+              <Activity size={17} color="#f59e0b" />
             </div>
             <Statistic
               value={kpis.retentionRate}
               suffix="%"
-              valueStyle={{ fontWeight: 800, fontSize: 26, marginTop: 6 }}
+              valueStyle={{ fontWeight: 800, fontSize: 23, marginTop: 4 }}
             />
-            <Tag color="warning" style={{ marginTop: 8, borderRadius: 999 }}>
-              Trung bình hiện diện ổn định
+            <Tag
+              color={kpis.retDelta >= 0 ? 'warning' : 'error'}
+              style={{ marginTop: 6, borderRadius: 999 }}
+            >
+              {kpis.retDelta >= 0 ? `+${kpis.retDelta}%` : `${kpis.retDelta}%`} điểm so với kỳ
+              trước
             </Tag>
           </Card>
         </Col>
 
         <Col xs={12} lg={6}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
+          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 15 } }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
-                Sinh viên mới
+              <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                Bạn mới / Tân SV
               </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(139, 92, 246, 0.12)',
-                  color: '#8b5cf6',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <UserPlus size={18} />
-              </div>
+              <UserPlus size={17} color="#8b5cf6" />
             </div>
             <Statistic
               value={kpis.totalNewStudents}
-              suffix="lượt mới"
-              valueStyle={{ fontWeight: 800, fontSize: 26, marginTop: 6 }}
+              suffix="bạn"
+              valueStyle={{ fontWeight: 800, fontSize: 23, marginTop: 4 }}
             />
-            <Tag color="purple" style={{ marginTop: 8, borderRadius: 999 }}>
-              Tiếp nhận mới trong năm
+            <Tag color="purple" style={{ marginTop: 6, borderRadius: 999 }}>
+              {kpis.newDeltaPct >= 0 ? `+${kpis.newDeltaPct}%` : `${kpis.newDeltaPct}%`} kỳ gần
+              nhất
             </Tag>
           </Card>
         </Col>
       </Row>
 
-      {/* Main Chart */}
-      <Card
-        className="ministry-card"
-        title={
-          <span style={{ fontWeight: 700 }}>
-            Biểu đồ Biến động Quân số & Tham gia ({viewMode === 'month' ? 'T1 – T12' : 'Quý I – Quý IV'})
-          </span>
-        }
-        styles={{ body: { padding: '16px 16px 8px 8px' } }}
-      >
-        <div style={{ width: '100%', height: isPresentation ? 310 : 340 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={chartData} margin={{ top: 10, right: 16, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
-              <XAxis dataKey="period" tick={{ fontSize: 12 }} />
-              <YAxis yAxisId="left" tick={{ fontSize: 12 }} />
-              <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} unit="%" />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: 12,
-                  border: '1px solid var(--border-subtle)',
-                  backgroundColor: 'var(--surface-bg)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-              <Legend />
-              <Bar
-                yAxisId="left"
-                dataKey="totalRegistered"
-                name="Tổng quân số"
-                fill="#3b82f6"
-                radius={[6, 6, 0, 0]}
-                barSize={viewMode === 'month' ? 18 : 36}
-              />
-              <Bar
-                yAxisId="left"
-                dataKey="avgAttendance"
-                name="Tham gia trung bình"
-                fill="#10b981"
-                radius={[6, 6, 0, 0]}
-                barSize={viewMode === 'month' ? 18 : 36}
-              />
-              <Line
-                yAxisId="right"
-                type="monotone"
-                dataKey="retentionRate"
-                name="Tỷ lệ duy trì (%)"
-                stroke="#f59e0b"
-                strokeWidth={3}
-                dot={{ r: 4 }}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+      {/* Extra Dynamic KPIs from API JSON (if present) */}
+      {extraMetricsSummary.length > 0 && (
+        <Row gutter={[12, 12]} style={{ marginBottom: 14 }}>
+          {extraMetricsSummary.map((item) => (
+            <Col xs={12} sm={8} lg={Math.max(6, Math.floor(24 / extraMetricsSummary.length))} key={item.name}>
+              <Card className="ministry-card" styles={{ body: { padding: '10px 14px' } }}>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  {item.name} (tổng kỳ)
+                </Text>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+                  <span style={{ fontSize: 19, fontWeight: 800, color: '#0ea5e9' }}>
+                    {item.total}
+                  </span>
+                  <Text type="secondary" style={{ fontSize: 11.5 }}>
+                    (kỳ cuối: {item.latest})
+                  </Text>
+                </div>
+              </Card>
+            </Col>
+          ))}
+        </Row>
+      )}
+
+      {/* Charts Grid: Dedicated Chart for Each Metric */}
+      <Row gutter={[14, 14]}>
+        {/* 1. Donut Charts: Tổng quân số TNSV theo Tổ/Nhóm & Độ tuổi */}
+        <Col xs={24} lg={12}>
+          <Card
+            className="ministry-card"
+            title={<span style={{ fontWeight: 700, fontSize: 14 }}>1. Cơ cấu Quân số TNSV (Tổ/Nhóm & Độ tuổi)</span>}
+            styles={{ body: { padding: 12 } }}
+          >
+            <Row gutter={8}>
+              <Col xs={24} sm={12}>
+                <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  Theo Tổ / Nhóm
+                </div>
+                <div style={{ width: '100%', height: chartHeight - 20 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={groupDistribution}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={38}
+                        outerRadius={64}
+                        paddingAngle={3}
+                      >
+                        {groupDistribution.map((_, idx) => (
+                          <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </Col>
+              <Col xs={24} sm={12}>
+                <div style={{ textAlign: 'center', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
+                  Theo Độ tuổi (≤ 35)
+                </div>
+                <div style={{ width: '100%', height: chartHeight - 20 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={ageDistribution}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={38}
+                        outerRadius={64}
+                        paddingAngle={3}
+                      >
+                        {ageDistribution.map((_, idx) => (
+                          <Cell key={idx} fill={DONUT_COLORS[(idx + 2) % DONUT_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </Col>
+            </Row>
+          </Card>
+        </Col>
+
+        {/* 2. ComposedChart: Số lượng tham gia (Điểm danh) */}
+        <Col xs={24} lg={12}>
+          <Card
+            className="ministry-card"
+            title={<span style={{ fontWeight: 700, fontSize: 14 }}>2. Số lượng Tham gia Điểm danh</span>}
+            styles={{ body: { padding: '12px 12px 4px 0' } }}
+          >
+            <div style={{ width: '100%', height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar
+                    dataKey="avgAttendance"
+                    name="Tham gia trung bình"
+                    fill="#10b981"
+                    radius={[5, 5, 0, 0]}
+                    barSize={viewMode === 'month' ? 16 : 32}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="totalRegistered"
+                    name="Tổng quân số TNSV"
+                    stroke="#2563eb"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </Col>
+
+        {/* 3. AreaChart: Tỷ lệ duy trì / chuyên cần (%) */}
+        <Col xs={24} lg={12}>
+          <Card
+            className="ministry-card"
+            title={<span style={{ fontWeight: 700, fontSize: 14 }}>3. Tỷ lệ Duy trì / Chuyên cần (%)</span>}
+            styles={{ body: { padding: '12px 12px 4px 0' } }}
+          >
+            <div style={{ width: '100%', height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id="retentionGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.03} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Area
+                    type="monotone"
+                    dataKey="retentionRate"
+                    name="Tỷ lệ chuyên cần (%)"
+                    stroke="#f59e0b"
+                    strokeWidth={2.5}
+                    fill="url(#retentionGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </Col>
+
+        {/* 4. BarChart: Số người mới (Tân SV / Bạn mới) */}
+        <Col xs={24} lg={12}>
+          <Card
+            className="ministry-card"
+            title={<span style={{ fontWeight: 700, fontSize: 14 }}>4. Số Bạn mới / Tân Sinh viên Tiếp nhận</span>}
+            styles={{ body: { padding: '12px 12px 4px 0' } }}
+          >
+            <div style={{ width: '100%', height: chartHeight }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                  <XAxis dataKey="period" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar
+                    dataKey="newStudents"
+                    name="Bạn mới"
+                    fill="#8b5cf6"
+                    radius={[6, 6, 0, 0]}
+                    barSize={viewMode === 'month' ? 18 : 34}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        </Col>
+
+        {/* 5. Horizontal BarChart: Dynamic Extra API Columns */}
+        {extraMetricsSummary.length > 0 && (
+          <Col xs={24}>
+            <Card
+              className="ministry-card"
+              title={
+                <span style={{ fontWeight: 700, fontSize: 14 }}>
+                  5. Các Chỉ số Mở rộng từ API Điểm danh (Tổng hợp toàn kỳ)
+                </span>
+              }
+              styles={{ body: { padding: '12px 18px 8px 12px' } }}
+            >
+              <div style={{ width: '100%', height: Math.max(150, extraMetricsSummary.length * 48) }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={extraMetricsSummary}
+                    layout="vertical"
+                    margin={{ top: 4, right: 24, left: 20, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis dataKey="name" type="category" width={130} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar
+                      dataKey="total"
+                      name="Tổng lũy kế"
+                      fill="#0ea5e9"
+                      radius={[0, 6, 6, 0]}
+                      barSize={22}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          </Col>
+        )}
+      </Row>
     </div>
   );
 };

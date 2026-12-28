@@ -91,19 +91,22 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
       {/* Slide 2: Số liệu */}
       <div className="print-slide-page">
         {renderPageHeader(1)}
+        <div style={{ marginBottom: 8, fontSize: 11.5, fontWeight: 600, color: '#2563eb' }}>
+          Số liệu lọc riêng lứa tuổi TNSV (≤ 35 tuổi) • Nguồn: Đồng bộ API App điểm danh
+        </div>
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(4, 1fr)',
             gap: 10,
-            marginBottom: 14,
+            marginBottom: 12,
           }}
         >
           {[
-            { label: 'Tổng quân số', val: `${latestMetric?.totalRegistered ?? data.members.length} người` },
+            { label: 'Tổng quân số TNSV', val: `${latestMetric?.totalRegistered ?? data.members.length} người` },
             { label: 'Tham gia trung bình', val: `${avgAttendance} người/tuần` },
-            { label: 'Tỷ lệ duy trì', val: `${avgRetention}%` },
-            { label: 'Sinh viên mới cả năm', val: `${totalNew} lượt` },
+            { label: 'Tỷ lệ chuyên cần', val: `${avgRetention}%` },
+            { label: 'Bạn mới / Tân SV', val: `${totalNew} bạn` },
           ].map((k) => (
             <div
               key={k.label}
@@ -114,30 +117,45 @@ export const PrintReportView: React.FC<PrintReportViewProps> = ({ data }) => {
             </div>
           ))}
         </div>
-        <table className="print-table">
-          <thead>
-            <tr>
-              <th>Tháng</th>
-              <th>Quý</th>
-              <th>Tổng quân số</th>
-              <th>Tham gia trung bình</th>
-              <th>Sinh viên mới</th>
-              <th>Tỷ lệ duy trì (%)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.metrics.map((m) => (
-              <tr key={m.id}>
-                <td>{m.period}</td>
-                <td>{m.quarter}</td>
-                <td>{m.totalRegistered}</td>
-                <td>{m.avgAttendance}</td>
-                <td>{m.newStudents}</td>
-                <td>{m.retentionRate}%</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {(() => {
+          const extraKeys = Array.from(
+            new Set(
+              data.metrics.flatMap((m) => (m.extraMetrics ? Object.keys(m.extraMetrics) : [])),
+            ),
+          );
+          return (
+            <table className="print-table">
+              <thead>
+                <tr>
+                  <th>Tháng</th>
+                  <th>Quý</th>
+                  <th>Tổng quân số</th>
+                  <th>Tham gia TB</th>
+                  <th>Bạn mới</th>
+                  <th>Chuyên cần (%)</th>
+                  {extraKeys.map((k) => (
+                    <th key={k}>{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.metrics.map((m) => (
+                  <tr key={m.id}>
+                    <td>{m.period}</td>
+                    <td>{m.quarter}</td>
+                    <td>{m.totalRegistered}</td>
+                    <td>{m.avgAttendance}</td>
+                    <td>{m.newStudents}</td>
+                    <td>{m.retentionRate}%</td>
+                    {extraKeys.map((k) => (
+                      <td key={k}>{m.extraMetrics?.[k] ?? '—'}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        })()}
       </div>
 
       {/* Slide 3: Sự kiện năm */}

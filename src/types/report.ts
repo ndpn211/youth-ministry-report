@@ -16,6 +16,7 @@ export interface Member {
   status: MemberStatus;
   schoolOrJob: string;
   joinDate: string;
+  birthYear?: number;
   note?: string;
 }
 
@@ -29,6 +30,7 @@ export interface AttendanceMetric {
   avgAttendance: number;
   newStudents: number;
   retentionRate: number; // percentage 0-100
+  extraMetrics?: Record<string, number>;
 }
 
 export type EventQuarter = 'Quý I' | 'Quý II' | 'Quý III' | 'Quý IV';
