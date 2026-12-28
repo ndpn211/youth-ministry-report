@@ -1,0 +1,584 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  App as AntdApp,
+  Button,
+  ConfigProvider,
+  Drawer,
+  Dropdown,
+  Grid,
+  Layout,
+  Menu,
+  Popconfirm,
+  Space,
+  Tooltip,
+  Typography,
+  theme as antdTheme,
+} from 'antd';
+import viVN from 'antd/locale/vi_VN';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BarChart3,
+  CalendarDays,
+  CheckSquare,
+  FileSpreadsheet,
+  HeartHandshake,
+  Menu as MenuIcon,
+  Moon,
+  MoreVertical,
+  Presentation,
+  Printer,
+  RotateCcw,
+  Settings,
+  Sun,
+  Target,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { SLIDE_DEFINITIONS } from './data/mockData';
+import { loadReportDataSync, reportStorage } from './services/storage';
+import type { ReportData } from './types/report';
+import { Slide1Members } from './slides/Slide1Members';
+import { Slide2Metrics } from './slides/Slide2Metrics';
+import { Slide3Events } from './slides/Slide3Events';
+import { Slide4Coordination } from './slides/Slide4Coordination';
+import { Slide5Finance } from './slides/Slide5Finance';
+import { Slide6Goals } from './slides/Slide6Goals';
+import { Slide7Care } from './slides/Slide7Care';
+import { PresentationMode } from './components/PresentationMode';
+import { PrintReportView } from './components/PrintReportView';
+import { ReportSettingsModal } from './components/ReportSettingsModal';
+import { exportReportToExcel, triggerPrintPDF } from './utils/export';
+
+const { Header, Sider, Content } = Layout;
+const { Text } = Typography;
+const { useBreakpoint } = Grid;
+
+const SLIDE_ICONS = [
+  <Users size={17} key="1" />,
+  <BarChart3 size={17} key="2" />,
+  <CalendarDays size={17} key="3" />,
+  <CheckSquare size={17} key="4" />,
+  <Wallet size={17} key="5" />,
+  <Target size={17} key="6" />,
+  <HeartHandshake size={17} key="7" />,
+];
+
+const MOBILE_SHORT_LABELS = [
+  'Danh sách',
+  'Số liệu',
+  'Sự kiện',
+  'Phối hợp',
+  'Tài chính',
+  'Mục tiêu',
+  'Chăm sóc',
+];
+
+const AppContent: React.FC<{
+  isDark: boolean;
+  onToggleTheme: () => void;
+}> = ({ isDark, onToggleTheme }) => {
+  const { message } = AntdApp.useApp();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+
+  const [data, setData] = useState<ReportData>(() => loadReportDataSync());
+  const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
+  const [siderCollapsed, setSiderCollapsed] = useState<boolean>(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
+  const [presentationOpen, setPresentationOpen] = useState<boolean>(false);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    reportStorage.save(data);
+  }, [data]);
+
+  const enterPresentation = useCallback(() => {
+    setPresentationOpen(true);
+    try {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore fullscreen API restrictions in embedded views
+    }
+  }, []);
+
+  const exitPresentation = useCallback(() => {
+    setPresentationOpen(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleResetData = async () => {
+    const fresh = await reportStorage.reset();
+    setData(fresh);
+    message.success('Đã khôi phục dữ liệu mẫu mặc định');
+  };
+
+  const handleExportExcel = () => {
+    exportReportToExcel(data);
+    message.success('Đã xuất file Excel (7 sheets) thành công');
+  };
+
+  const handlePrintPDF = () => {
+    triggerPrintPDF();
+  };
+
+  const renderSlide = (index: number, isPresentation: boolean) => {
+    switch (index) {
+      case 0:
+        return (
+          <Slide1Members
+            members={data.members}
+            onChange={(members) => setData((prev) => ({ ...prev, members }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 1:
+        return (
+          <Slide2Metrics
+            metrics={data.metrics}
+            members={data.members}
+            onChange={(metrics) => setData((prev) => ({ ...prev, metrics }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 2:
+        return (
+          <Slide3Events
+            events={data.events}
+            tasks={data.tasks}
+            budgets={data.budgets}
+            onChange={(events) => setData((prev) => ({ ...prev, events }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 3:
+        return (
+          <Slide4Coordination
+            tasks={data.tasks}
+            events={data.events}
+            onChange={(tasks) => setData((prev) => ({ ...prev, tasks }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 4:
+        return (
+          <Slide5Finance
+            budgets={data.budgets}
+            events={data.events}
+            onChange={(budgets) => setData((prev) => ({ ...prev, budgets }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 5:
+        return (
+          <Slide6Goals
+            goals={data.goals}
+            onChange={(goals) => setData((prev) => ({ ...prev, goals }))}
+            isPresentation={isPresentation}
+          />
+        );
+      case 6:
+        return (
+          <Slide7Care
+            careRecords={data.careRecords}
+            careConfig={data.careConfig}
+            members={data.members}
+            onChangeRecords={(careRecords) => setData((prev) => ({ ...prev, careRecords }))}
+            onChangeConfig={(careConfig) => setData((prev) => ({ ...prev, careConfig }))}
+            isPresentation={isPresentation}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  const menuItems = SLIDE_DEFINITIONS.map((slide, idx) => ({
+    key: String(idx),
+    icon: SLIDE_ICONS[idx],
+    label: slide.shortTitle,
+  }));
+
+  return (
+    <>
+      <Layout style={{ minHeight: '100vh', background: 'var(--app-bg)' }} className="no-print">
+        {/* Desktop Sidebar */}
+        {!isMobile && (
+          <Sider
+            collapsible
+            collapsed={siderCollapsed}
+            onCollapse={setSiderCollapsed}
+            width={240}
+            theme={isDark ? 'dark' : 'light'}
+            style={{
+              borderRight: '1px solid var(--border-subtle)',
+              background: 'var(--surface-bg)',
+            }}
+          >
+            <div
+              style={{
+                padding: siderCollapsed ? '18px 8px' : '18px 18px 14px',
+                borderBottom: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 800,
+                  flexShrink: 0,
+                }}
+              >
+                TN
+              </div>
+              {!siderCollapsed && (
+                <div style={{ overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      fontWeight: 800,
+                      fontSize: 13.5,
+                      whiteSpace: 'nowrap',
+                      textOverflow: 'ellipsis',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {data.metadata.departmentName}
+                  </div>
+                  <Text type="secondary" style={{ fontSize: 11 }} ellipsis>
+                    {data.metadata.churchName}
+                  </Text>
+                </div>
+              )}
+            </div>
+
+            <Menu
+              mode="inline"
+              selectedKeys={[String(currentSlideIndex)]}
+              items={menuItems}
+              onClick={({ key }) => setCurrentSlideIndex(Number(key))}
+              style={{
+                borderInlineEnd: 'none',
+                padding: '10px 8px',
+                background: 'transparent',
+              }}
+            />
+
+            <div
+              style={{
+                padding: '12px',
+                borderTop: '1px solid var(--border-subtle)',
+                marginTop: 8,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <Button
+                block
+                icon={<Settings size={15} />}
+                onClick={() => setSettingsOpen(true)}
+                style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+              >
+                {!siderCollapsed && 'Thông tin báo cáo'}
+              </Button>
+              <Popconfirm
+                title="Khôi phục dữ liệu mẫu ban đầu?"
+                description="Mọi chỉnh sửa hiện tại sẽ được đặt lại."
+                okText="Khôi phục"
+                cancelText="Hủy"
+                onConfirm={handleResetData}
+              >
+                <Button
+                  block
+                  danger
+                  type="text"
+                  icon={<RotateCcw size={15} />}
+                  style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                >
+                  {!siderCollapsed && 'Đặt lại dữ liệu mẫu'}
+                </Button>
+              </Popconfirm>
+            </div>
+          </Sider>
+        )}
+
+        <Layout style={{ background: 'var(--app-bg)' }}>
+          {/* Top Header */}
+          <Header
+            style={{
+              background: 'var(--surface-bg)',
+              borderBottom: '1px solid var(--border-subtle)',
+              padding: isMobile ? '0 12px' : '0 24px',
+              height: 62,
+              lineHeight: '62px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              position: 'sticky',
+              top: 0,
+              zIndex: 800,
+            }}
+          >
+            <Space size={10} style={{ overflow: 'hidden' }}>
+              {isMobile && (
+                <Button
+                  type="text"
+                  icon={<MenuIcon size={20} />}
+                  onClick={() => setMobileDrawerOpen(true)}
+                />
+              )}
+              <div style={{ lineHeight: 1.25, overflow: 'hidden' }}>
+                <div
+                  style={{
+                    fontWeight: 700,
+                    fontSize: isMobile ? 13.5 : 15,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {data.metadata.reportTitle}
+                </div>
+                {!isMobile && (
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {data.metadata.churchName} • Năm {data.metadata.fiscalYear}
+                  </Text>
+                )}
+              </div>
+            </Space>
+
+            <Space size={8}>
+              <Tooltip title={isDark ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}>
+                <Button
+                  shape="circle"
+                  icon={isDark ? <Sun size={16} /> : <Moon size={16} />}
+                  onClick={onToggleTheme}
+                />
+              </Tooltip>
+
+              {!isMobile ? (
+                <>
+                  <Button icon={<FileSpreadsheet size={16} />} onClick={handleExportExcel}>
+                    Xuất Excel
+                  </Button>
+                  <Button icon={<Printer size={16} />} onClick={handlePrintPDF}>
+                    Xuất PDF
+                  </Button>
+                </>
+              ) : (
+                <Dropdown
+                  menu={{
+                    items: [
+                      {
+                        key: 'excel',
+                        icon: <FileSpreadsheet size={15} />,
+                        label: 'Xuất Excel (.xlsx)',
+                        onClick: handleExportExcel,
+                      },
+                      {
+                        key: 'pdf',
+                        icon: <Printer size={15} />,
+                        label: 'Xuất PDF (A4 Ngang)',
+                        onClick: handlePrintPDF,
+                      },
+                      {
+                        key: 'settings',
+                        icon: <Settings size={15} />,
+                        label: 'Thông tin báo cáo',
+                        onClick: () => setSettingsOpen(true),
+                      },
+                    ],
+                  }}
+                >
+                  <Button icon={<MoreVertical size={16} />} />
+                </Dropdown>
+              )}
+
+              <Button
+                type="primary"
+                icon={<Presentation size={16} />}
+                onClick={enterPresentation}
+                style={{ fontWeight: 600 }}
+              >
+                {isMobile ? 'Chiếu' : 'Trình chiếu'}
+              </Button>
+            </Space>
+          </Header>
+
+          {/* Main Content Area with Touch Swipe on Mobile */}
+          <Content
+            style={{
+              padding: isMobile ? '14px 12px 84px' : '22px 26px 32px',
+              maxWidth: 1440,
+              width: '100%',
+              margin: '0 auto',
+            }}
+            onTouchStart={(e) => {
+              if (!isMobile) return;
+              touchStartX.current = e.touches[0].clientX;
+            }}
+            onTouchEnd={(e) => {
+              if (!isMobile || touchStartX.current === null) return;
+              const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+              if (deltaX < -70 && currentSlideIndex < SLIDE_DEFINITIONS.length - 1) {
+                setCurrentSlideIndex((i) => i + 1);
+              } else if (deltaX > 70 && currentSlideIndex > 0) {
+                setCurrentSlideIndex((i) => i - 1);
+              }
+              touchStartX.current = null;
+            }}
+          >
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentSlideIndex}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+              >
+                {renderSlide(currentSlideIndex, false)}
+              </motion.div>
+            </AnimatePresence>
+          </Content>
+        </Layout>
+      </Layout>
+
+      {/* Mobile Bottom Tab Bar */}
+      {isMobile && !presentationOpen && (
+        <nav className="mobile-bottom-nav no-print" aria-label="Điều hướng slide">
+          {SLIDE_DEFINITIONS.map((slide, idx) => (
+            <button
+              key={slide.key}
+              type="button"
+              className={`mobile-bottom-nav-item ${currentSlideIndex === idx ? 'active' : ''}`}
+              onClick={() => setCurrentSlideIndex(idx)}
+            >
+              {SLIDE_ICONS[idx]}
+              <span>{MOBILE_SHORT_LABELS[idx]}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* Mobile Navigation Drawer */}
+      <Drawer
+        title="Menu Công tác Thanh niên"
+        placement="left"
+        open={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        width={260}
+      >
+        <Menu
+          mode="inline"
+          selectedKeys={[String(currentSlideIndex)]}
+          items={menuItems}
+          onClick={({ key }) => {
+            setCurrentSlideIndex(Number(key));
+            setMobileDrawerOpen(false);
+          }}
+          style={{ borderInlineEnd: 'none' }}
+        />
+        <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Button
+            block
+            icon={<Settings size={15} />}
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              setSettingsOpen(true);
+            }}
+          >
+            Thông tin báo cáo
+          </Button>
+          <Popconfirm
+            title="Khôi phục dữ liệu mẫu?"
+            okText="Khôi phục"
+            cancelText="Hủy"
+            onConfirm={handleResetData}
+          >
+            <Button block danger icon={<RotateCcw size={15} />}>
+              Đặt lại dữ liệu mẫu
+            </Button>
+          </Popconfirm>
+        </div>
+      </Drawer>
+
+      {/* Presentation Mode Overlay */}
+      <PresentationMode
+        open={presentationOpen}
+        currentSlideIndex={currentSlideIndex}
+        onSlideChange={setCurrentSlideIndex}
+        onExit={exitPresentation}
+        isDark={isDark}
+        onToggleTheme={onToggleTheme}
+        metadata={data.metadata}
+        renderSlide={renderSlide}
+      />
+
+      {/* Report Metadata Modal */}
+      <ReportSettingsModal
+        open={settingsOpen}
+        metadata={data.metadata}
+        onSave={(metadata) => {
+          setData((prev) => ({ ...prev, metadata }));
+          setSettingsOpen(false);
+          message.success('Đã cập nhật thông tin báo cáo');
+        }}
+        onCancel={() => setSettingsOpen(false)}
+      />
+
+      {/* Hidden A4 Landscape Print Container */}
+      <PrintReportView data={data} />
+    </>
+  );
+};
+
+export function App() {
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    return window.localStorage.getItem('youth_report_theme') === 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    window.localStorage.setItem('youth_report_theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  return (
+    <ConfigProvider
+      locale={viVN}
+      theme={{
+        algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+        token: {
+          colorPrimary: '#2563eb',
+          borderRadius: 12,
+          fontFamily:
+            "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+        },
+      }}
+    >
+      <AntdApp>
+        <AppContent isDark={isDark} onToggleTheme={() => setIsDark((d) => !d)} />
+      </AntdApp>
+    </ConfigProvider>
+  );
+}
+
+export default App;

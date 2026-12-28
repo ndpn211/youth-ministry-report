@@ -1,0 +1,154 @@
+export type MemberStatus = 'Đang sinh hoạt' | 'Mới' | 'Tạm vắng';
+
+export type MemberCategory =
+  | 'Anh chị em phụng sự'
+  | 'Thanh niên'
+  | 'Sinh viên'
+  | 'Nhà sinh viên';
+
+export interface Member {
+  id: string;
+  fullName: string;
+  phone: string;
+  category: MemberCategory;
+  group: string;
+  role: string;
+  status: MemberStatus;
+  schoolOrJob: string;
+  joinDate: string;
+  note?: string;
+}
+
+export type QuarterCode = 'Q1' | 'Q2' | 'Q3' | 'Q4';
+
+export interface AttendanceMetric {
+  id: string;
+  period: string; // e.g., 'T1', 'T2', ... 'T12'
+  quarter: QuarterCode;
+  totalRegistered: number;
+  avgAttendance: number;
+  newStudents: number;
+  retentionRate: number; // percentage 0-100
+}
+
+export type EventQuarter = 'Quý I' | 'Quý II' | 'Quý III' | 'Quý IV';
+export type EventFrequency = 'Tuần' | 'Tháng' | 'Quý' | 'Nửa năm' | '1 năm';
+export type EventStatus = 'Đã hoàn thành' | 'Đang chuẩn bị' | 'Kế hoạch';
+
+export interface MinistryEvent {
+  id: string;
+  title: string;
+  frequency: EventFrequency;
+  quarter: EventQuarter;
+  month: number; // 1 - 12
+  dateRange: string;
+  location: string;
+  leadPerson: string;
+  expectedParticipants: number;
+  status: EventStatus;
+  description: string;
+  objectives: string[];
+}
+
+export type TaskStatus = 'Chờ xử lý' | 'Đang thực hiện' | 'Hoàn thành';
+export type TaskPriority = 'Cao' | 'Trung bình' | 'Thấp';
+
+export interface CoordinationTask {
+  id: string;
+  eventId: string;
+  title: string;
+  department: string;
+  assignee: string;
+  status: TaskStatus;
+  deadline: string;
+  priority: TaskPriority;
+  note?: string;
+}
+
+export type BudgetStatus = 'Đã quyết toán' | 'Đang chi' | 'Chưa chi';
+
+export interface BudgetItem {
+  id: string;
+  eventId: string;
+  itemName: string;
+  category: string;
+  estimatedAmount: number;
+  actualAmount: number;
+  status: BudgetStatus;
+  note?: string;
+}
+
+export interface MinistryGoal {
+  id: string;
+  title: string;
+  category: string;
+  unit: string;
+  targetValue: number;
+  actualValue: number;
+  note?: string;
+}
+
+export interface ReportMetadata {
+  reportTitle: string;
+  churchName: string;
+  departmentName: string;
+  fiscalYear: string;
+  preparedBy: string;
+}
+
+export type WeeklyPracticeKey =
+  | 'cauNguyen'
+  | 'phucAm'
+  | 'tuGia'
+  | 'toNho'
+  | 'banChua'
+  | 'noiTienTri'
+  | 'nghienCuuSuSong';
+
+export type CareStatus = 'Đã chăm sóc' | 'Đang theo dõi' | 'Chưa được chăm sóc';
+
+export interface StudentCareRecord {
+  id: string;
+  studentId: string;
+  caretakerId?: string;
+  careStatus: CareStatus;
+  lastCareDate?: string;
+  practices: Record<WeeklyPracticeKey, boolean>;
+  rewardClaimed?: boolean;
+  note?: string;
+}
+
+export interface CareRewardConfig {
+  weekLabel: string;
+  minPracticesForReward: number;
+  rewardTitle: string;
+}
+
+export interface ReportData {
+  metadata: ReportMetadata;
+  members: Member[];
+  metrics: AttendanceMetric[];
+  events: MinistryEvent[];
+  tasks: CoordinationTask[];
+  budgets: BudgetItem[];
+  goals: MinistryGoal[];
+  careConfig: CareRewardConfig;
+  careRecords: StudentCareRecord[];
+}
+
+export type SlideKey =
+  | 'danh-sach'
+  | 'so-lieu'
+  | 'su-kien'
+  | 'phoi-hop'
+  | 'tai-chinh'
+  | 'muc-tieu'
+  | 'cham-soc';
+
+export interface SlideDefinition {
+  key: SlideKey;
+  index: number;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+}
