@@ -92,13 +92,6 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
     }));
   };
 
-  const updateMetric = (id: string, patch: Partial<AttendanceMetric>) => {
-    setDraft((prev) => ({
-      ...prev,
-      metrics: prev.metrics.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-    }));
-  };
-
   const updateEvent = (id: string, patch: Partial<MinistryEvent>) => {
     setDraft((prev) => ({
       ...prev,
@@ -566,68 +559,33 @@ export const QuickEntryModal: React.FC<QuickEntryModalProps> = ({
             },
             {
               key: 'metrics',
-              label: `2. Số liệu (${draft.metrics.length} tháng)`,
+              label: `2. Số liệu (${draft.metrics.length} tháng • Chỉ đọc)`,
               children: (
-                <Table
-                  rowKey="id"
-                  size="small"
-                  pagination={false}
-                  scroll={{ y: '56vh' }}
-                  dataSource={draft.metrics}
-                  columns={[
-                    { title: 'Tháng', dataIndex: 'period', width: 90 },
-                    { title: 'Quý', dataIndex: 'quarter', width: 80 },
-                    {
-                      title: 'Tổng quân số',
-                      render: (_, r) => (
-                        <InputNumber
-                          size="small"
-                          min={0}
-                          style={{ width: '100%' }}
-                          value={r.totalRegistered}
-                          onChange={(v) => updateMetric(r.id, { totalRegistered: Number(v || 0) })}
-                        />
-                      ),
-                    },
-                    {
-                      title: 'Tham gia trung bình',
-                      render: (_, r) => (
-                        <InputNumber
-                          size="small"
-                          min={0}
-                          style={{ width: '100%' }}
-                          value={r.avgAttendance}
-                          onChange={(v) => updateMetric(r.id, { avgAttendance: Number(v || 0) })}
-                        />
-                      ),
-                    },
-                    {
-                      title: 'Sinh viên mới',
-                      render: (_, r) => (
-                        <InputNumber
-                          size="small"
-                          min={0}
-                          style={{ width: '100%' }}
-                          value={r.newStudents}
-                          onChange={(v) => updateMetric(r.id, { newStudents: Number(v || 0) })}
-                        />
-                      ),
-                    },
-                    {
-                      title: 'Tỷ lệ duy trì (%)',
-                      render: (_, r) => (
-                        <InputNumber
-                          size="small"
-                          min={0}
-                          max={100}
-                          style={{ width: '100%' }}
-                          value={r.retentionRate}
-                          onChange={(v) => updateMetric(r.id, { retentionRate: Number(v || 0) })}
-                        />
-                      ),
-                    },
-                  ]}
-                />
+                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                  <Text type="secondary" style={{ fontSize: 12.5 }}>
+                    Số liệu được đồng bộ tự động 100% từ API của App điểm danh (chế độ chỉ đọc,
+                    không nhập tay).
+                  </Text>
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    pagination={false}
+                    scroll={{ y: '50vh' }}
+                    dataSource={draft.metrics}
+                    columns={[
+                      { title: 'Tháng', dataIndex: 'period', width: 90 },
+                      { title: 'Quý', dataIndex: 'quarter', width: 80 },
+                      { title: 'Tổng quân số', dataIndex: 'totalRegistered' },
+                      { title: 'Tham gia trung bình', dataIndex: 'avgAttendance' },
+                      { title: 'Sinh viên mới', dataIndex: 'newStudents' },
+                      {
+                        title: 'Tỷ lệ duy trì (%)',
+                        dataIndex: 'retentionRate',
+                        render: (v: number) => `${v}%`,
+                      },
+                    ]}
+                  />
+                </Space>
               ),
             },
             {

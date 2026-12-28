@@ -36,6 +36,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { SLIDE_DEFINITIONS } from './data/mockData';
+import { fetchAttendanceMetrics } from './services/attendanceApi';
 import { loadReportDataSync, reportStorage } from './services/storage';
 import type { ReportData } from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
@@ -91,11 +92,47 @@ const AppContent: React.FC<{
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [quickEntryOpen, setQuickEntryOpen] = useState<boolean>(false);
 
+  const [syncingMetrics, setSyncingMetrics] = useState<boolean>(false);
+  const [apiConnected, setApiConnected] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(undefined);
+  const [syncMessage, setSyncMessage] = useState<string | undefined>(undefined);
+
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     reportStorage.save(data);
   }, [data]);
+
+  const handleSyncAttendance = useCallback(
+    async (silent = false) => {
+      setSyncingMetrics(true);
+      const result = await fetchAttendanceMetrics();
+      setSyncingMetrics(false);
+
+      if (result.connected && result.metrics) {
+        setApiConnected(true);
+        setLastSyncedAt(result.syncedAt);
+        setSyncMessage(undefined);
+        if (result.metrics.length > 0) {
+          setData((prev) => ({ ...prev, metrics: result.metrics! }));
+        }
+        if (!silent) {
+          message.success('Đã đồng bộ số liệu từ App điểm danh');
+        }
+      } else {
+        setApiConnected(false);
+        setSyncMessage(result.errorMessage || 'Chưa kết nối API điểm danh');
+        if (!silent) {
+          message.warning(result.errorMessage || 'Chưa kết nối API điểm danh');
+        }
+      }
+    },
+    [message],
+  );
+
+  useEffect(() => {
+    void handleSyncAttendance(true);
+  }, [handleSyncAttendance]);
 
   const enterPresentation = useCallback(() => {
     setPresentationOpen(true);
@@ -149,7 +186,11 @@ const AppContent: React.FC<{
           <Slide2Metrics
             metrics={data.metrics}
             members={data.members}
-            onChange={(metrics) => setData((prev) => ({ ...prev, metrics }))}
+            syncing={syncingMetrics}
+            apiConnected={apiConnected}
+            lastSyncedAt={lastSyncedAt}
+            syncMessage={syncMessage}
+            onSync={() => void handleSyncAttendance(false)}
             isPresentation={isPresentation}
           />
         );

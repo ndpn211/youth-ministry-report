@@ -1,17 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   Button,
   Card,
   Col,
-  Form,
-  InputNumber,
-  Modal,
   Row,
   Segmented,
-  Select,
   Space,
   Statistic,
-  Table,
   Tag,
   Typography,
 } from 'antd';
@@ -26,7 +22,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, Edit3, TrendingUp, UserCheck, UserPlus, Users } from 'lucide-react';
+import {
+  Activity,
+  CloudOff,
+  RefreshCw,
+  TrendingUp,
+  UserCheck,
+  UserPlus,
+  Users,
+  Wifi,
+} from 'lucide-react';
 import { SLIDE_DEFINITIONS } from '../data/mockData';
 import type { AttendanceMetric, Member } from '../types/report';
 import { SlideHeader } from '../components/SlideHeader';
@@ -36,20 +41,25 @@ const { Text } = Typography;
 interface Slide2MetricsProps {
   metrics: AttendanceMetric[];
   members: Member[];
-  onChange: (metrics: AttendanceMetric[]) => void;
+  syncing: boolean;
+  apiConnected: boolean;
+  lastSyncedAt?: string;
+  syncMessage?: string;
+  onSync: () => void;
   isPresentation?: boolean;
 }
 
 export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
   metrics,
   members,
-  onChange,
+  syncing,
+  apiConnected,
+  lastSyncedAt,
+  syncMessage,
+  onSync,
   isPresentation = false,
 }) => {
   const [viewMode, setViewMode] = useState<'month' | 'quarter'>('month');
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editingRow, setEditingRow] = useState<AttendanceMetric | null>(null);
-  const [form] = Form.useForm<AttendanceMetric>();
 
   const kpis = useMemo(() => {
     if (metrics.length === 0) {
@@ -114,20 +124,6 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
     });
   }, [metrics, viewMode]);
 
-  const handleOpenEdit = (record: AttendanceMetric) => {
-    setEditingRow(record);
-    form.setFieldsValue(record);
-  };
-
-  const handleSaveRow = async () => {
-    const values = await form.validateFields();
-    if (!editingRow) return;
-    onChange(
-      metrics.map((m) => (m.id === editingRow.id ? { ...editingRow, ...values } : m)),
-    );
-    setEditingRow(null);
-  };
-
   return (
     <div>
       <SlideHeader
@@ -144,13 +140,48 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               ]}
             />
             {!isPresentation && (
-              <Button icon={<Edit3 size={15} />} onClick={() => setEditModalOpen(true)}>
-                Cập nhật số liệu
+              <Button
+                type="primary"
+                icon={<RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />}
+                loading={syncing}
+                onClick={onSync}
+              >
+                Đồng bộ số liệu
               </Button>
             )}
           </Space>
         }
       />
+
+      {/* API Connection Status Banner */}
+      {!isPresentation && (
+        <div style={{ marginBottom: 14 }}>
+          {apiConnected ? (
+            <Tag
+              color="success"
+              icon={<Wifi size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
+              style={{ borderRadius: 999, padding: '3px 12px' }}
+            >
+              Đã đồng bộ tự động từ App điểm danh
+              {lastSyncedAt ? ` • Cập nhật lúc ${lastSyncedAt}` : ''}
+            </Tag>
+          ) : (
+            <Alert
+              type="warning"
+              showIcon
+              icon={<CloudOff size={16} />}
+              style={{ borderRadius: 12, padding: '6px 12px' }}
+              message={
+                <span style={{ fontSize: 12.5 }}>
+                  <strong>{syncMessage || 'Chưa kết nối API điểm danh'}</strong> — Đang hiển thị
+                  dữ liệu cache / mẫu gần nhất. Cấu hình biến{' '}
+                  <code>VITE_ATTENDANCE_API_URL</code> để đồng bộ tự động.
+                </span>
+              }
+            />
+          )}
+        </div>
+      )}
 
       {/* 4 KPI Cards */}
       <Row gutter={[14, 14]} style={{ marginBottom: 18 }}>
@@ -339,100 +370,6 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
           </ResponsiveContainer>
         </div>
       </Card>
-
-      {/* Edit Monthly Metrics Modal */}
-      <Modal
-        title="Quản lý số liệu theo tháng"
-        open={editModalOpen}
-        onCancel={() => {
-          setEditModalOpen(false);
-          setEditingRow(null);
-        }}
-        footer={null}
-        width={760}
-      >
-        {editingRow ? (
-          <Form form={form} layout="vertical">
-            <Row gutter={12}>
-              <Col span={12}>
-                <Form.Item name="period" label="Tháng">
-                  <Select disabled options={[{ label: editingRow.period, value: editingRow.period }]} />
-                </Form.Item>
-              </Col>
-              <Col span={12}>
-                <Form.Item
-                  name="totalRegistered"
-                  label="Tổng quân số"
-                  rules={[{ required: true }]}
-                >
-                  <InputNumber min={0} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-              <Col span={8}>
-                <Form.Item
-                  name="avgAttendance"
-                  label="Tham gia trung bình"
-                  rules={[{ required: true }]}
-                >
-                  <InputNumber min={0} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-              <Col span={8}>
-                <Form.Item
-                  name="newStudents"
-                  label="Sinh viên mới"
-                  rules={[{ required: true }]}
-                >
-                  <InputNumber min={0} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-              <Col span={8}>
-                <Form.Item
-                  name="retentionRate"
-                  label="Tỷ lệ duy trì (%)"
-                  rules={[{ required: true }]}
-                >
-                  <InputNumber min={0} max={100} style={{ width: '100%' }} />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Space>
-              <Button type="primary" onClick={handleSaveRow}>
-                Lưu thay đổi
-              </Button>
-              <Button onClick={() => setEditingRow(null)}>Quay lại danh sách</Button>
-            </Space>
-          </Form>
-        ) : (
-          <Table
-            rowKey="id"
-            size="small"
-            pagination={{ pageSize: 6 }}
-            dataSource={metrics}
-            columns={[
-              { title: 'Tháng', dataIndex: 'period', width: 80 },
-              { title: 'Quý', dataIndex: 'quarter', width: 80 },
-              { title: 'Tổng quân số', dataIndex: 'totalRegistered' },
-              { title: 'Tham gia TB', dataIndex: 'avgAttendance' },
-              { title: 'SV mới', dataIndex: 'newStudents' },
-              {
-                title: 'Duy trì',
-                dataIndex: 'retentionRate',
-                render: (v: number) => `${v}%`,
-              },
-              {
-                title: '',
-                width: 80,
-                render: (_, r) => (
-                  <Button size="small" type="link" onClick={() => handleOpenEdit(r)}>
-                    Sửa
-                  </Button>
-                ),
-              },
-            ]}
-          />
-        )}
-      </Modal>
     </div>
   );
 };
