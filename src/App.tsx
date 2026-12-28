@@ -48,7 +48,7 @@ import {
   signOutFirebase,
   subscribeFirebaseAuth,
   syncFromDiemDanhFirestore,
-  type DiemDanhWorkspaceId,
+  type DiemDanhWorkspaceFilter,
 } from './services/diemDanhFirebase';
 import { loadReportDataSync, reportStorage } from './services/storage';
 import type { ReportData } from './types/report';
@@ -106,7 +106,7 @@ const AppContent: React.FC<{
   const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(undefined);
   const [syncMessage, setSyncMessage] = useState<string | undefined>(undefined);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<DiemDanhWorkspaceId>('tan-phu');
+  const [workspaceId, setWorkspaceId] = useState<DiemDanhWorkspaceFilter>('all');
 
   const touchStartX = useRef<number | null>(null);
 
@@ -122,7 +122,7 @@ const AppContent: React.FC<{
   }, []);
 
   const handleSyncData = useCallback(
-    async (silent = false, targetWs: DiemDanhWorkspaceId = workspaceId) => {
+    async (silent = false, targetWs: DiemDanhWorkspaceFilter = workspaceId) => {
       setSyncingMetrics(true);
       try {
         if (firebaseUser) {
@@ -140,7 +140,7 @@ const AppContent: React.FC<{
           }));
           if (!silent) {
             message.success(
-              `Đã đồng bộ ${payload.members.length} thành viên & ${payload.metrics.length} tháng số liệu từ app Điểm danh`,
+              `Đã đồng bộ ${payload.members.length} thành viên từ ${payload.syncedWorkspaces.length} Phòng Nhóm`,
             );
           }
         } else if (getAttendanceApiUrl()) {
