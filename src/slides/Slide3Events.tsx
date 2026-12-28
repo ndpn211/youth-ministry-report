@@ -256,25 +256,22 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
       .reduce((s, b) => s + b.estimatedAmount, 0);
 
     return (
-      <Card
-        key={evt.id}
-        className="ministry-card"
-        styles={{ body: { padding: 16 } }}
-        style={{ marginBottom: 14 }}
-      >
-        <Row gutter={[18, 14]} align="stretch">
-          {/* Left: Event Info */}
-          <Col xs={24} lg={10}>
-            <div
-              style={{
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                paddingRight: 8,
-                borderRight: '1px dashed var(--border-subtle)',
-              }}
-            >
+      <Col xs={24} xl={12} xxl={8} key={evt.id}>
+        <Card
+          className="ministry-card ministry-card-hover"
+          styles={{ body: { padding: 16, height: '100%', display: 'flex', flexDirection: 'column', gap: 12 } }}
+          style={{ height: '100%' }}
+        >
+          <Row gutter={[14, 12]} align="stretch" style={{ flex: 1 }}>
+            {/* Event Info */}
+            <Col xs={24}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
               <div>
                 <Space size={6} wrap style={{ marginBottom: 8 }}>
                   <Tag color={FREQUENCY_COLOR[evt.frequency]} style={{ borderRadius: 6, margin: 0 }}>
@@ -360,8 +357,8 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
             </div>
           </Col>
 
-          {/* Right: Linked Coordination Tasks */}
-          <Col xs={24} lg={14}>
+          {/* Linked Coordination Tasks */}
+          <Col xs={24}>
             <div
               style={{
                 display: 'flex',
@@ -491,6 +488,7 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
           </Col>
         </Row>
       </Card>
+      </Col>
     );
   };
 
@@ -589,16 +587,16 @@ export const Slide3Events: React.FC<Slide3EventsProps> = ({
             if (qEvents.length === 0) return null;
             return (
               <div key={q}>
-                <Tag color="purple" style={{ borderRadius: 999, fontWeight: 700, marginBottom: 8 }}>
+                <Tag color="purple" style={{ borderRadius: 999, fontWeight: 700, marginBottom: 10 }}>
                   {q} ({qEvents.length} hoạt động)
                 </Tag>
-                {qEvents.map(renderEventWithTasks)}
+                <Row gutter={[14, 14]}>{qEvents.map(renderEventWithTasks)}</Row>
               </div>
             );
           })}
         </Space>
       ) : (
-        <div>{filteredEvents.map(renderEventWithTasks)}</div>
+        <Row gutter={[14, 14]}>{filteredEvents.map(renderEventWithTasks)}</Row>
       )}
 
       {/* Large Word + Excel Event Workspace Drawer */}

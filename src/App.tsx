@@ -41,6 +41,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { TnsvLogo } from './components/TnsvLogo';
 import { SLIDE_DEFINITIONS } from './data/mockData';
 import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
 import {
@@ -510,22 +511,7 @@ const AppContent: React.FC<{
                 gap: 10,
               }}
             >
-              <div
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 10,
-                  background: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 800,
-                  flexShrink: 0,
-                }}
-              >
-                TN
-              </div>
+              <TnsvLogo size={36} />
               {!siderCollapsed && (
                 <div style={{ overflow: 'hidden' }}>
                   <div
@@ -661,9 +647,9 @@ const AppContent: React.FC<{
             style={{
               background: 'var(--surface-bg)',
               borderBottom: '1px solid var(--border-subtle)',
-              padding: isMobile ? '0 12px' : '0 24px',
-              height: 62,
-              lineHeight: '62px',
+              padding: isMobile ? '0 12px' : '0 20px',
+              height: 58,
+              lineHeight: '58px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -675,11 +661,14 @@ const AppContent: React.FC<{
           >
             <Space size={10} style={{ overflow: 'hidden' }}>
               {isMobile && (
-                <Button
-                  type="text"
-                  icon={<MenuIcon size={20} />}
-                  onClick={() => setMobileDrawerOpen(true)}
-                />
+                <>
+                  <Button
+                    type="text"
+                    icon={<MenuIcon size={20} />}
+                    onClick={() => setMobileDrawerOpen(true)}
+                  />
+                  <TnsvLogo size={28} />
+                </>
               )}
               <div style={{ lineHeight: 1.25, overflow: 'hidden' }}>
                 <div
@@ -814,10 +803,8 @@ const AppContent: React.FC<{
           {/* Main Content Area with Touch Swipe on Mobile */}
           <Content
             style={{
-              padding: isMobile ? '14px 12px 84px' : '22px 26px 32px',
-              maxWidth: 1440,
+              padding: isMobile ? '12px 10px 84px' : '14px 20px 24px',
               width: '100%',
-              margin: '0 auto',
             }}
             onTouchStart={(e) => {
               if (!isMobile) return;
@@ -1037,9 +1024,9 @@ export function App() {
         algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
           colorPrimary: '#2563eb',
-          borderRadius: 12,
+          borderRadius: 16,
           fontFamily:
-            "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+            "'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         },
       }}
     >

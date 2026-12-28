@@ -134,7 +134,7 @@ export const Slide6Goals: React.FC<Slide6GoalsProps> = ({
           const tagColor = pct >= 100 ? 'success' : pct >= 70 ? 'warning' : 'error';
 
           return (
-            <Col xs={24} md={12} key={goal.id}>
+            <Col xs={24} md={12} xl={8} key={goal.id}>
               <Card
                 className="ministry-card ministry-card-hover"
                 styles={{ body: { padding: 18 } }}

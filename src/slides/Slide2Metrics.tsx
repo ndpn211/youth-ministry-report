@@ -545,10 +545,10 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         </Row>
       )}
 
-      {/* Charts Grid: Dedicated Chart for Each Metric */}
+      {/* Charts Grid: Dedicated Chart for Each Metric (2-3 columns on desktop) */}
       <Row gutter={[14, 14]}>
         {/* 1. Donut Charts: Tổng quân số TNSV theo Tổ/Nhóm & Độ tuổi */}
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={12} xxl={8}>
           <Card
             className="ministry-card"
             title={<span style={{ fontWeight: 700, fontSize: 14 }}>1. Cơ cấu Quân số TNSV (Tổ/Nhóm & Độ tuổi)</span>}
@@ -610,7 +610,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         </Col>
 
         {/* 2. ComposedChart: Số lượng tham gia (Điểm danh) */}
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={12} xxl={8}>
           <Card
             className="ministry-card"
             title={<span style={{ fontWeight: 700, fontSize: 14 }}>2. Số lượng Tham gia Điểm danh</span>}
@@ -646,7 +646,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         </Col>
 
         {/* 3. AreaChart: Tỷ lệ duy trì / chuyên cần (%) */}
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={12} xxl={8}>
           <Card
             className="ministry-card"
             title={<span style={{ fontWeight: 700, fontSize: 14 }}>3. Tỷ lệ Duy trì / Chuyên cần (%)</span>}
@@ -680,7 +680,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         </Col>
 
         {/* 4. BarChart: Số người mới (Tân SV / Bạn mới) */}
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={12} xxl={8}>
           <Card
             className="ministry-card"
             title={<span style={{ fontWeight: 700, fontSize: 14 }}>4. Số Bạn mới / Tân Sinh viên Tiếp nhận</span>}
@@ -708,7 +708,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
 
         {/* 5. Horizontal BarChart: Dynamic Extra API Columns */}
         {extraMetricsSummary.length > 0 && (
-          <Col xs={24}>
+          <Col xs={24} xxl={16}>
             <Card
               className="ministry-card"
               title={

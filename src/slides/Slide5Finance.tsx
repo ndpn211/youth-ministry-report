@@ -26,6 +26,16 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { BUDGET_CATEGORIES, SLIDE_DEFINITIONS } from '../data/mockData';
 import type { BudgetItem, BudgetStatus, MinistryEvent } from '../types/report';
 import { SlideHeader } from '../components/SlideHeader';
@@ -66,6 +76,21 @@ export const Slide5Finance: React.FC<Slide5FinanceProps> = ({
     if (eventFilter === 'ALL') return budgets;
     return budgets.filter((b) => b.eventId === eventFilter);
   }, [budgets, eventFilter]);
+
+  const categoryChartData = useMemo(() => {
+    const map = new Map<string, { category: string; estimated: number; actual: number }>();
+    filteredBudgets.forEach((b) => {
+      const curr = map.get(b.category) || {
+        category: b.category.length > 18 ? `${b.category.slice(0, 16)}…` : b.category,
+        estimated: 0,
+        actual: 0,
+      };
+      curr.estimated += b.estimatedAmount;
+      curr.actual += b.actualAmount;
+      map.set(b.category, curr);
+    });
+    return Array.from(map.values());
+  }, [filteredBudgets]);
 
   const totals = useMemo(() => {
     const totalEstimated = filteredBudgets.reduce((s, b) => s + b.estimatedAmount, 0);
@@ -139,237 +164,244 @@ export const Slide5Finance: React.FC<Slide5FinanceProps> = ({
         }
       />
 
-      {/* 3 Auto-Calculated Financial Summary Cards */}
-      <Row gutter={[14, 14]} style={{ marginBottom: 18 }}>
-        <Col xs={24} md={8}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 600 }}>
-                Tổng dự trù
-              </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(37, 99, 235, 0.12)',
-                  color: '#2563eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Wallet size={18} />
-              </div>
-            </div>
-            <Statistic
-              value={totals.totalEstimated}
-              formatter={(val) => formatVND(Number(val))}
-              valueStyle={{ fontWeight: 800, fontSize: 24, marginTop: 8, color: '#2563eb' }}
+      {/* 2-Column M3 Expressive Layout: Left Table, Right KPIs + Allocation Chart */}
+      <Row gutter={[16, 16]} align="top">
+        <Col xs={24} xl={15}>
+          <Card className="ministry-card" styles={{ body: { padding: 0, overflow: 'hidden' } }}>
+            <Table
+              rowKey="id"
+              size="small"
+              dataSource={filteredBudgets}
+              scroll={{ x: 720 }}
+              pagination={{ pageSize: isPresentation ? 6 : 10, showSizeChanger: false }}
+              columns={[
+                {
+                  title: 'Khoản mục & Sự kiện liên kết',
+                  dataIndex: 'itemName',
+                  render: (name: string, r: BudgetItem) => {
+                    const evt = eventMap.get(r.eventId);
+                    return (
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{name}</div>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {evt ? `${evt.quarter} • ${evt.title}` : r.eventId}
+                        </Text>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  title: 'Hạng mục',
+                  dataIndex: 'category',
+                  render: (c: string) => <Tag style={{ borderRadius: 999 }}>{c}</Tag>,
+                },
+                {
+                  title: 'Dự trù',
+                  dataIndex: 'estimatedAmount',
+                  align: 'right',
+                  width: 125,
+                  render: (v: number) => (
+                    <Text strong style={{ whiteSpace: 'nowrap' }}>
+                      {formatVND(v)}
+                    </Text>
+                  ),
+                },
+                {
+                  title: 'Đã chi thực tế',
+                  dataIndex: 'actualAmount',
+                  align: 'right',
+                  width: 130,
+                  render: (v: number) => (
+                    <Text style={{ whiteSpace: 'nowrap' }}>{formatVND(v)}</Text>
+                  ),
+                },
+                {
+                  title: 'Chênh lệch',
+                  key: 'diff',
+                  align: 'right',
+                  width: 125,
+                  render: (_: unknown, r: BudgetItem) => {
+                    const diff = r.estimatedAmount - r.actualAmount;
+                    return (
+                      <Text
+                        strong
+                        style={{
+                          color: diff >= 0 ? '#10b981' : '#ef4444',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {diff >= 0 ? `+${formatVND(diff)}` : formatVND(diff)}
+                      </Text>
+                    );
+                  },
+                },
+                {
+                  title: 'Trạng thái',
+                  dataIndex: 'status',
+                  render: (s: BudgetStatus) => (
+                    <Tag color={BUDGET_STATUS_COLOR[s]} style={{ borderRadius: 999 }}>
+                      {s}
+                    </Tag>
+                  ),
+                },
+                ...(!isPresentation
+                  ? [
+                      {
+                        title: '',
+                        width: 72,
+                        render: (_: unknown, r: BudgetItem) => (
+                          <Space size={2}>
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<Edit2 size={13} />}
+                              onClick={() => openEditModal(r)}
+                            />
+                            <Popconfirm
+                              title="Xóa khoản chi này?"
+                              okText="Xóa"
+                              cancelText="Hủy"
+                              onConfirm={() => handleDelete(r.id)}
+                            >
+                              <Button
+                                type="text"
+                                size="small"
+                                danger
+                                icon={<Trash2 size={13} />}
+                              />
+                            </Popconfirm>
+                          </Space>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
             />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Gồm {filteredBudgets.length} khoản mục dự toán
-            </Text>
           </Card>
         </Col>
 
-        <Col xs={24} md={8}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 600 }}>
-                Đã chi thực tế
-              </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  color: '#10b981',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Receipt size={18} />
-              </div>
-            </div>
-            <Statistic
-              value={totals.totalActual}
-              formatter={(val) => formatVND(Number(val))}
-              valueStyle={{ fontWeight: 800, fontSize: 24, marginTop: 8, color: '#10b981' }}
-            />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Đã giải ngân {totals.spentPercent}% tổng dự trù
-            </Text>
-          </Card>
-        </Col>
+        <Col xs={24} xl={9}>
+          <Space direction="vertical" size={14} style={{ width: '100%' }}>
+            <Row gutter={[12, 12]}>
+              <Col xs={24} sm={8} xl={24}>
+                <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 16 } }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text type="secondary" style={{ fontSize: 13, fontWeight: 600 }}>
+                      Tổng dự trù
+                    </Text>
+                    <div
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 10,
+                        background: 'rgba(37, 99, 235, 0.12)',
+                        color: '#2563eb',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Wallet size={17} />
+                    </div>
+                  </div>
+                  <Statistic
+                    value={totals.totalEstimated}
+                    formatter={(val) => formatVND(Number(val))}
+                    valueStyle={{ fontWeight: 800, fontSize: 22, marginTop: 6, color: '#2563eb' }}
+                  />
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    Gồm {filteredBudgets.length} khoản mục dự toán
+                  </Text>
+                </Card>
+              </Col>
 
-        <Col xs={24} md={8}>
-          <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 18 } }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text type="secondary" style={{ fontSize: 13, fontWeight: 600 }}>
-                Còn lại / Chênh lệch
-              </Text>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
-                  background:
-                    totals.remaining >= 0
-                      ? 'rgba(14, 165, 233, 0.12)'
-                      : 'rgba(239, 68, 68, 0.12)',
-                  color: totals.remaining >= 0 ? '#0ea5e9' : '#ef4444',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <PiggyBank size={18} />
-              </div>
-            </div>
-            <Statistic
-              value={totals.remaining}
-              formatter={(val) => formatVND(Number(val))}
-              valueStyle={{
-                fontWeight: 800,
-                fontSize: 24,
-                marginTop: 8,
-                color: totals.remaining >= 0 ? '#0ea5e9' : '#ef4444',
-              }}
-            />
-            <Tag
-              color={totals.remaining >= 0 ? 'cyan' : 'error'}
-              style={{ marginTop: 4, borderRadius: 999 }}
+              <Col xs={24} sm={8} xl={12}>
+                <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 16 } }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      Đã chi thực tế
+                    </Text>
+                    <Receipt size={16} color="#10b981" />
+                  </div>
+                  <Statistic
+                    value={totals.totalActual}
+                    formatter={(val) => formatVND(Number(val))}
+                    valueStyle={{ fontWeight: 800, fontSize: 19, marginTop: 6, color: '#10b981' }}
+                  />
+                  <Text type="secondary" style={{ fontSize: 11.5 }}>
+                    Giải ngân {totals.spentPercent}%
+                  </Text>
+                </Card>
+              </Col>
+
+              <Col xs={24} sm={8} xl={12}>
+                <Card className="ministry-card ministry-card-hover" styles={{ body: { padding: 16 } }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 600 }}>
+                      Còn lại
+                    </Text>
+                    <PiggyBank size={16} color={totals.remaining >= 0 ? '#0ea5e9' : '#ef4444'} />
+                  </div>
+                  <Statistic
+                    value={totals.remaining}
+                    formatter={(val) => formatVND(Number(val))}
+                    valueStyle={{
+                      fontWeight: 800,
+                      fontSize: 19,
+                      marginTop: 6,
+                      color: totals.remaining >= 0 ? '#0ea5e9' : '#ef4444',
+                    }}
+                  />
+                  <Tag
+                    color={totals.remaining >= 0 ? 'cyan' : 'error'}
+                    style={{ marginTop: 4, borderRadius: 999, fontSize: 11 }}
+                  >
+                    {totals.remaining >= 0 ? (
+                      <>
+                        <ArrowDownRight size={11} style={{ verticalAlign: 'middle', marginRight: 2 }} />
+                        Trong hạn mức
+                      </>
+                    ) : (
+                      <>
+                        <ArrowUpRight size={11} style={{ verticalAlign: 'middle', marginRight: 2 }} />
+                        Vượt dự trù
+                      </>
+                    )}
+                  </Tag>
+                </Card>
+              </Col>
+            </Row>
+
+            <Card
+              className="ministry-card"
+              title={<span style={{ fontWeight: 700, fontSize: 13.5 }}>Phân bổ ngân sách theo hạng mục</span>}
+              styles={{ body: { padding: '10px 12px 4px 0' } }}
             >
-              {totals.remaining >= 0 ? (
-                <>
-                  <ArrowDownRight size={12} style={{ verticalAlign: 'middle', marginRight: 3 }} />
-                  Trong hạn mức ngân sách
-                </>
+              {categoryChartData.length === 0 ? (
+                <div style={{ padding: '24px 12px', textAlign: 'center' }}>
+                  <Text type="secondary" style={{ fontSize: 12.5 }}>
+                    Chưa có dữ liệu ngân sách để vẽ biểu đồ.
+                  </Text>
+                </div>
               ) : (
-                <>
-                  <ArrowUpRight size={12} style={{ verticalAlign: 'middle', marginRight: 3 }} />
-                  Vượt dự trù ban đầu
-                </>
+                <div style={{ width: '100%', height: 210 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={categoryChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                      <XAxis dataKey="category" tick={{ fontSize: 10.5 }} />
+                      <YAxis tick={{ fontSize: 10.5 }} />
+                      <RechartsTooltip formatter={(v) => formatVND(Number(v))} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="estimated" name="Dự trù" fill="#2563eb" radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="actual" name="Đã chi" fill="#10b981" radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               )}
-            </Tag>
-          </Card>
+            </Card>
+          </Space>
         </Col>
       </Row>
-
-      {/* Detailed Table */}
-      <Card className="ministry-card" styles={{ body: { padding: 0, overflow: 'hidden' } }}>
-        <Table
-          rowKey="id"
-          dataSource={filteredBudgets}
-          scroll={{ x: 760 }}
-          pagination={{ pageSize: isPresentation ? 5 : 8, showSizeChanger: false }}
-          columns={[
-            {
-              title: 'Khoản mục & Sự kiện liên kết',
-              dataIndex: 'itemName',
-              render: (name: string, r: BudgetItem) => {
-                const evt = eventMap.get(r.eventId);
-                return (
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{name}</div>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {evt ? `${evt.quarter} • ${evt.title}` : r.eventId}
-                    </Text>
-                  </div>
-                );
-              },
-            },
-            {
-              title: 'Hạng mục',
-              dataIndex: 'category',
-              render: (c: string) => <Tag style={{ borderRadius: 8 }}>{c}</Tag>,
-            },
-            {
-              title: 'Dự trù',
-              dataIndex: 'estimatedAmount',
-              align: 'right',
-              width: 135,
-              render: (v: number) => (
-                <Text strong style={{ whiteSpace: 'nowrap' }}>
-                  {formatVND(v)}
-                </Text>
-              ),
-            },
-            {
-              title: 'Đã chi thực tế',
-              dataIndex: 'actualAmount',
-              align: 'right',
-              width: 140,
-              render: (v: number) => (
-                <Text style={{ whiteSpace: 'nowrap' }}>{formatVND(v)}</Text>
-              ),
-            },
-            {
-              title: 'Chênh lệch',
-              key: 'diff',
-              align: 'right',
-              width: 140,
-              render: (_: unknown, r: BudgetItem) => {
-                const diff = r.estimatedAmount - r.actualAmount;
-                return (
-                  <Text
-                    strong
-                    style={{
-                      color: diff >= 0 ? '#10b981' : '#ef4444',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {diff >= 0 ? `+${formatVND(diff)}` : formatVND(diff)}
-                  </Text>
-                );
-              },
-            },
-            {
-              title: 'Trạng thái',
-              dataIndex: 'status',
-              render: (s: BudgetStatus) => (
-                <Tag color={BUDGET_STATUS_COLOR[s]} style={{ borderRadius: 999 }}>
-                  {s}
-                </Tag>
-              ),
-            },
-            ...(!isPresentation
-              ? [
-                  {
-                    title: '',
-                    width: 80,
-                    render: (_: unknown, r: BudgetItem) => (
-                      <Space size={2}>
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<Edit2 size={13} />}
-                          onClick={() => openEditModal(r)}
-                        />
-                        <Popconfirm
-                          title="Xóa khoản chi này?"
-                          okText="Xóa"
-                          cancelText="Hủy"
-                          onConfirm={() => handleDelete(r.id)}
-                        >
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<Trash2 size={13} />}
-                          />
-                        </Popconfirm>
-                      </Space>
-                    ),
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Card>
 
       {/* Add / Edit Budget Modal */}
       <Modal

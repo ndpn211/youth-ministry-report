@@ -242,7 +242,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
           color={CATEGORY_COLOR_MAP[category]}
           icon={CATEGORY_ICON_MAP[category]}
           style={{
-            borderRadius: 8,
+            borderRadius: 999,
             display: 'inline-flex',
             alignItems: 'center',
             gap: 4,
@@ -253,13 +253,28 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       ),
     },
     {
-      title: 'Liên hệ',
+      title: 'Tuổi / NS',
+      dataIndex: 'birthYear',
+      key: 'birthYear',
+      width: 105,
+      render: (birthYear?: number) => {
+        if (!birthYear) return <Text type="secondary">—</Text>;
+        const age = new Date().getFullYear() - birthYear;
+        return (
+          <Text style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>
+            {birthYear} ({age}t)
+          </Text>
+        );
+      },
+    },
+    {
+      title: 'Số điện thoại',
       dataIndex: 'phone',
       key: 'phone',
       render: (phone: string) => (
         <Space size={4}>
           <Phone size={13} />
-          <Text style={{ whiteSpace: 'nowrap' }}>{phone}</Text>
+          <Text style={{ whiteSpace: 'nowrap' }}>{phone || '—'}</Text>
         </Space>
       ),
     },
@@ -531,9 +546,11 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         <Card className="ministry-card" styles={{ body: { padding: 0, overflow: 'hidden' } }}>
           <Table
             rowKey="id"
+            size="small"
+            scroll={{ x: 980 }}
             columns={columns}
             dataSource={filteredMembers}
-            pagination={{ pageSize: isPresentation ? 6 : 8, showSizeChanger: false }}
+            pagination={{ pageSize: isPresentation ? 8 : 12, showSizeChanger: false }}
             locale={{ emptyText: 'Không có dữ liệu phù hợp' }}
           />
         </Card>
