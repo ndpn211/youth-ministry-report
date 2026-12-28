@@ -4,6 +4,7 @@ import {
   getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
+  signInAnonymously,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -91,6 +92,11 @@ export async function signInFirebaseGoogle(): Promise<User | null> {
     }
     throw err;
   }
+}
+
+export async function signInFirebaseAnonymous(): Promise<User> {
+  const cred = await signInAnonymously(firebaseAuth);
+  return cred.user;
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -214,7 +220,7 @@ async function fetchSingleWorkspaceData(wsId: DiemDanhWorkspaceId) {
   const [membersSnap, attendanceSnap, followUpsSnap, activitiesSnap] = await Promise.all([
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'members')),
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'attendance')),
-    getDocs(collection(firestoreDb, 'workspaces', wsId, 'followUps')),
+    getDocs(collection(firestoreDb, 'workspaces', wsId, 'followUps')).catch(() => null),
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'activities')).catch(() => null),
   ]);
 
@@ -226,10 +232,12 @@ async function fetchSingleWorkspaceData(wsId: DiemDanhWorkspaceId) {
     rawWeeks: attendanceSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<RawAttendanceWeekDoc, 'id'>) }))
       .sort((a, b) => (a.weekKey || a.id).localeCompare(b.weekKey || b.id)),
-    rawFollowUps: followUpsSnap.docs.map((d) => ({
-      id: d.id,
-      ...(d.data() as Omit<RawFollowUpDoc, 'id'>),
-    })),
+    rawFollowUps: followUpsSnap
+      ? followUpsSnap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<RawFollowUpDoc, 'id'>),
+        }))
+      : [],
     rawActivities: activitiesSnap
       ? activitiesSnap.docs.map((d) => ({
           id: d.id,

@@ -44,6 +44,7 @@ import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendan
 import {
   consumeFirebaseRedirectResult,
   DIEM_DANH_WORKSPACES,
+  signInFirebaseAnonymous,
   signInFirebaseGoogle,
   signOutFirebase,
   subscribeFirebaseAuth,
@@ -117,6 +118,9 @@ const AppContent: React.FC<{
   useEffect(() => {
     void consumeFirebaseRedirectResult();
     return subscribeFirebaseAuth((user) => {
+      if (!user) {
+        void signInFirebaseAnonymous().catch(() => {});
+      }
       setFirebaseUser(user);
     });
   }, []);
@@ -157,18 +161,28 @@ const AppContent: React.FC<{
             if (!silent) message.warning(result.errorMessage || 'Chưa kết nối API điểm danh');
           }
         } else {
-          setApiConnected(false);
-          setSyncMessage('Chưa đăng nhập Google để kết nối app Diem-danh-test');
-          if (!silent) {
-            message.info('Vui lòng đăng nhập Google để tải dữ liệu thật từ app Diem-danh-test');
-          }
+          await signInFirebaseAnonymous();
         }
       } catch (err) {
+        const isPerm =
+          err instanceof Error && err.message.toLowerCase().includes('permission');
+        if (isPerm && firebaseUser && !firebaseUser.isAnonymous) {
+          const blockedEmail = firebaseUser.email || 'Google';
+          try {
+            await signInFirebaseAnonymous();
+            message.warning(
+              `Tài khoản ${blockedEmail} chưa được cấp quyền riêng — đã tự chuyển sang Chế độ Chỉ xem để đồng bộ dữ liệu!`,
+              6,
+            );
+            return;
+          } catch {
+            // Fall through to error message
+          }
+        }
         setApiConnected(false);
-        const errMsg =
-          err instanceof Error && err.message.toLowerCase().includes('permission')
-            ? 'Tài khoản Google chưa được cấp quyền đọc dữ liệu trên app Diem-danh-test'
-            : 'Không thể đồng bộ dữ liệu từ Firebase Firestore';
+        const errMsg = isPerm
+          ? `Tài khoản ${firebaseUser?.email || ''} chưa được cấp quyền đọc dữ liệu trên app Diem-danh-test`
+          : 'Không thể đồng bộ dữ liệu từ Firebase Firestore';
         setSyncMessage(errMsg);
         if (!silent) message.error(errMsg);
       } finally {
@@ -512,7 +526,7 @@ const AppContent: React.FC<{
                   style={{ width: '100%', marginBottom: 4 }}
                 />
               )}
-              {firebaseUser ? (
+              {firebaseUser && !firebaseUser.isAnonymous ? (
                 <Button
                   block
                   size="small"
