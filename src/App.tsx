@@ -344,11 +344,6 @@ const AppContent: React.FC<{
             {slide1SubTab === 'members' ? (
               <Slide1Members
                 members={data.members}
-                weekLabel={data.careConfig.weekLabel}
-                lastSyncedAt={lastSyncedAt}
-                workspaceLabel={
-                  DIEM_DANH_WORKSPACES.find((w) => w.id === workspaceId)?.label
-                }
                 onChange={(members) => {
                   setMemberOverrides((prevOv) => computeMemberOverrides(members, prevOv));
                   setData((prev) => ({ ...prev, members }));

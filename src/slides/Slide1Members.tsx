@@ -23,7 +23,6 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import {
   Briefcase,
-  Calendar,
   Edit2,
   GraduationCap,
   HeartHandshake,
@@ -49,9 +48,6 @@ const { useBreakpoint } = Grid;
 
 interface Slide1MembersProps {
   members: Member[];
-  weekLabel?: string;
-  lastSyncedAt?: string;
-  workspaceLabel?: string;
   onChange: (members: Member[]) => void;
   isPresentation?: boolean;
 }
@@ -78,9 +74,6 @@ const CATEGORY_ICON_MAP: Record<MemberCategory, React.ReactNode> = {
 
 export const Slide1Members: React.FC<Slide1MembersProps> = ({
   members,
-  weekLabel,
-  lastSyncedAt,
-  workspaceLabel,
   onChange,
   isPresentation = false,
 }) => {
@@ -312,22 +305,6 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       ),
     },
     {
-      title: 'Điểm danh gần nhất',
-      dataIndex: 'lastAttendanceWeek',
-      key: 'lastAttendanceWeek',
-      width: 150,
-      render: (wk: string | undefined, record: Member) =>
-        wk ? (
-          <Tag color="cyan" style={{ borderRadius: 999, margin: 0, fontSize: 11.5 }}>
-            {wk}
-          </Tag>
-        ) : isManualMember(record) ? (
-          <Text type="secondary" style={{ fontSize: 12 }}>—</Text>
-        ) : (
-          <Text type="secondary" style={{ fontSize: 12 }}>Chưa ghi nhận</Text>
-        ),
-    },
-    {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
@@ -409,17 +386,6 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         isPresentation={isPresentation}
         extra={
           <Space wrap>
-            {weekLabel && (
-              <Tag
-                icon={<Calendar size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
-                color="processing"
-                style={{ borderRadius: 999, padding: '4px 12px', fontWeight: 600, margin: 0 }}
-              >
-                Dữ liệu từ tuần: {weekLabel}
-                {workspaceLabel ? ` • ${workspaceLabel}` : ''}
-                {lastSyncedAt ? ` (${lastSyncedAt})` : ''}
-              </Tag>
-            )}
             <Badge
               count={members.length}
               overflowCount={999}
