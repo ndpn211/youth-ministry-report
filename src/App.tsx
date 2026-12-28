@@ -30,6 +30,7 @@ import {
   RotateCcw,
   Settings,
   Sun,
+  TableProperties,
   Target,
   Users,
   Wallet,
@@ -46,6 +47,7 @@ import { Slide6Goals } from './slides/Slide6Goals';
 import { Slide7Care } from './slides/Slide7Care';
 import { PresentationMode } from './components/PresentationMode';
 import { PrintReportView } from './components/PrintReportView';
+import { QuickEntryModal } from './components/QuickEntryModal';
 import { ReportSettingsModal } from './components/ReportSettingsModal';
 import { exportReportToExcel, triggerPrintPDF } from './utils/export';
 
@@ -87,6 +89,7 @@ const AppContent: React.FC<{
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
   const [presentationOpen, setPresentationOpen] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [quickEntryOpen, setQuickEntryOpen] = useState<boolean>(false);
 
   const touchStartX = useRef<number | null>(null);
 
@@ -377,6 +380,12 @@ const AppContent: React.FC<{
 
               {!isMobile ? (
                 <>
+                  <Button
+                    icon={<TableProperties size={16} />}
+                    onClick={() => setQuickEntryOpen(true)}
+                  >
+                    Nhập liệu nhanh
+                  </Button>
                   <Button icon={<FileSpreadsheet size={16} />} onClick={handleExportExcel}>
                     Xuất Excel
                   </Button>
@@ -388,6 +397,12 @@ const AppContent: React.FC<{
                 <Dropdown
                   menu={{
                     items: [
+                      {
+                        key: 'quick-entry',
+                        icon: <TableProperties size={15} />,
+                        label: 'Nhập liệu nhanh (Bảng Excel)',
+                        onClick: () => setQuickEntryOpen(true),
+                      },
                       {
                         key: 'excel',
                         icon: <FileSpreadsheet size={15} />,
@@ -543,6 +558,17 @@ const AppContent: React.FC<{
           message.success('Đã cập nhật thông tin báo cáo');
         }}
         onCancel={() => setSettingsOpen(false)}
+      />
+
+      {/* Excel-like Quick Entry Modal */}
+      <QuickEntryModal
+        open={quickEntryOpen}
+        data={data}
+        onApply={(nextData) => {
+          setData(nextData);
+          setQuickEntryOpen(false);
+        }}
+        onCancel={() => setQuickEntryOpen(false)}
       />
 
       {/* Hidden A4 Landscape Print Container */}
