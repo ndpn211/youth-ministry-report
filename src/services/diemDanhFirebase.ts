@@ -123,7 +123,7 @@ interface RawDiemDanhMember {
   excludeFromChurchReport?: boolean;
   birthYear?: number;
   tuoi?: number;
-  createdAt?: string;
+  createdAt?: unknown;
 }
 
 interface RawAttendanceWeekDoc {
@@ -142,15 +142,45 @@ interface RawFollowUpDoc {
   method?: string;
   note?: string;
   status?: 'pending' | 'done';
-  updatedAt?: string;
+  updatedAt?: unknown;
 }
 
 interface RawActivityDoc {
   id: string;
   title?: string;
-  date?: string;
+  date?: unknown;
   location?: string;
   description?: string;
+}
+
+function toIsoDateString(val: unknown): string {
+  if (!val) return '';
+  if (typeof val === 'string') {
+    return val.trim().slice(0, 10);
+  }
+  if (typeof val === 'object') {
+    const obj = val as { toDate?: () => Date; seconds?: number };
+    if (typeof obj.toDate === 'function') {
+      try {
+        const d = obj.toDate();
+        if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      } catch {
+        return '';
+      }
+    }
+    if (typeof obj.seconds === 'number' && Number.isFinite(obj.seconds)) {
+      const d = new Date(obj.seconds * 1000);
+      if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    }
+  }
+  if (val instanceof Date) {
+    return !Number.isNaN(val.getTime()) ? val.toISOString().slice(0, 10) : '';
+  }
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    const d = new Date(val);
+    return !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+  }
+  return '';
 }
 
 function isAuxiliaryMember(m: RawDiemDanhMember): boolean {
@@ -325,7 +355,7 @@ export async function syncFromDiemDanhFirestore(
         schoolOrJob: m.inStudentDorm
           ? `${m.category || 'Sinh viên'} • Nhà Sinh Viên`
           : `${m.category || ''}${isMulti ? ` (${wsLabel})` : ''}`,
-        joinDate: m.createdAt ? m.createdAt.slice(0, 10) : '',
+        joinDate: toIsoDateString(m.createdAt),
         birthYear: extractBirthYear(m),
         note: m.note || '',
       });
@@ -434,7 +464,7 @@ export async function syncFromDiemDanhFirestore(
         studentId: `${wsId}_${m.id}`,
         caretakerId: assigneeId,
         careStatus,
-        lastCareDate: fu?.updatedAt ? fu.updatedAt.slice(0, 10) : undefined,
+        lastCareDate: toIsoDateString(fu?.updatedAt) || undefined,
         practices: {
           cauNguyen: Boolean(mask & 1),
           phucAm: Boolean(mask & 2),
@@ -457,7 +487,7 @@ export async function syncFromDiemDanhFirestore(
         frequency: 'Tháng',
         quarter: 'Quý IV',
         month: 12,
-        dateRange: a.date || '',
+        dateRange: toIsoDateString(a.date),
         location: a.location || '',
         leadPerson: '',
         expectedParticipants: 0,
