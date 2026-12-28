@@ -68,12 +68,21 @@ export const firestoreDb: Firestore = getFirestore(
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export async function consumeFirebaseRedirectResult(): Promise<User | null> {
+export function isEmbeddedInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /Zalo|FBAN|FBAV|Instagram|Line\/|MicroMessenger|wv\)/i.test(ua);
+}
+
+export async function consumeFirebaseRedirectResult(): Promise<{
+  user: User | null;
+  error?: unknown;
+}> {
   try {
     const res = await getRedirectResult(firebaseAuth);
-    return res?.user ?? null;
-  } catch {
-    return null;
+    return { user: res?.user ?? null };
+  } catch (error) {
+    return { user: null, error };
   }
 }
 
@@ -83,9 +92,13 @@ export async function signInFirebaseGoogle(): Promise<User | null> {
     return cred.user;
   } catch (err) {
     const code = (err as { code?: string } | null)?.code ?? '';
+    const isMobileUa =
+      typeof navigator !== 'undefined' &&
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
     if (
       code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      (isMobileUa && (code === 'auth/internal-error' || code === 'auth/cancelled-popup-request'))
     ) {
       await signInWithRedirect(firebaseAuth, googleProvider);
       return null;

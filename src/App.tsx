@@ -48,6 +48,7 @@ import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendan
 import {
   consumeFirebaseRedirectResult,
   DIEM_DANH_WORKSPACES,
+  isEmbeddedInAppBrowser,
   signInFirebaseAnonymous,
   signInFirebaseGoogle,
   signOutFirebase,
@@ -152,14 +153,41 @@ const AppContent: React.FC<{
   }, [memberOverrides]);
 
   useEffect(() => {
-    void consumeFirebaseRedirectResult();
-    return subscribeFirebaseAuth((user) => {
-      if (!user) {
-        void signInFirebaseAnonymous().catch(() => {});
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
+    const initAuth = async () => {
+      const { user: redirectUser, error: redirectError } =
+        await consumeFirebaseRedirectResult();
+      if (cancelled) return;
+
+      if (redirectUser) {
+        message.success('Đăng nhập Google thành công! Đang đồng bộ dữ liệu...');
+      } else if (redirectError) {
+        const code = (redirectError as { code?: string } | null)?.code ?? '';
+        if (code && code !== 'auth/no-auth-event') {
+          message.warning(
+            `Không thể hoàn tất đăng nhập chuyển hướng (${code}). Hãy thử mở bằng Chrome/Safari.`,
+            6,
+          );
+        }
       }
-      setFirebaseUser(user);
-    });
-  }, []);
+
+      unsubscribe = subscribeFirebaseAuth((user) => {
+        if (!user && !redirectUser) {
+          void signInFirebaseAnonymous().catch(() => {});
+        }
+        setFirebaseUser(user);
+      });
+    };
+
+    void initAuth();
+
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
+  }, [message]);
 
   const handleSyncData = useCallback(
     async (silent = false, targetWs: DiemDanhWorkspaceFilter = workspaceId) => {
@@ -237,6 +265,13 @@ const AppContent: React.FC<{
   }, [firebaseUser, workspaceId, handleSyncData]);
 
   const handleSignInGoogle = async () => {
+    if (isEmbeddedInAppBrowser()) {
+      message.warning(
+        'Trình duyệt trong Zalo/Facebook chặn đăng nhập Google. Vui lòng bấm nút "⋮" ở góc trên và chọn "Mở bằng trình duyệt" (Chrome / Safari) rồi đăng nhập lại nhé!',
+        8,
+      );
+      return;
+    }
     try {
       const user = await signInFirebaseGoogle();
       if (user) {
@@ -253,7 +288,8 @@ const AppContent: React.FC<{
         message.warning('Bạn đã đóng cửa sổ đăng nhập Google.');
       } else {
         message.error(
-          `Đăng nhập Google thất bại${code ? ` (${code})` : ''}. Vui lòng thử lại.`,
+          `Đăng nhập Google thất bại${code ? ` (${code})` : ''}. Nếu đang dùng Zalo/App, hãy mở bằng Chrome hoặc Safari.`,
+          6,
         );
       }
     }
@@ -706,12 +742,14 @@ const AppContent: React.FC<{
                     icon={<RefreshCw size={15} className={syncingMetrics ? 'animate-spin' : ''} />}
                     loading={syncingMetrics}
                     onClick={() =>
-                      firebaseUser
+                      firebaseUser && !firebaseUser.isAnonymous
                         ? void handleSyncData(false, workspaceId)
                         : void handleSignInGoogle()
                     }
                   >
-                    {firebaseUser ? 'Đồng bộ dữ liệu' : 'Đăng nhập & Đồng bộ'}
+                    {firebaseUser && !firebaseUser.isAnonymous
+                      ? 'Đồng bộ dữ liệu'
+                      : 'Đăng nhập & Đồng bộ'}
                   </Button>
                   {permissions.canUseQuickEntry && (
                     <Button
@@ -735,9 +773,12 @@ const AppContent: React.FC<{
                       {
                         key: 'sync-data',
                         icon: <RefreshCw size={15} />,
-                        label: firebaseUser ? 'Đồng bộ dữ liệu' : 'Đăng nhập Google & Đồng bộ',
+                        label:
+                          firebaseUser && !firebaseUser.isAnonymous
+                            ? 'Đồng bộ dữ liệu'
+                            : 'Đăng nhập Google & Đồng bộ',
                         onClick: () =>
-                          firebaseUser
+                          firebaseUser && !firebaseUser.isAnonymous
                             ? void handleSyncData(false, workspaceId)
                             : void handleSignInGoogle(),
                       },
