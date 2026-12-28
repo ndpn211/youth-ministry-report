@@ -160,6 +160,17 @@ function isAuxiliaryMember(m: RawDiemDanhMember): boolean {
   return false;
 }
 
+function extractBirthYear(m: RawDiemDanhMember): number | undefined {
+  if (typeof m.birthYear === 'number' && m.birthYear > 1900) return m.birthYear;
+  const note = m.note || '';
+  const match = note.match(/(?:NS|năm sinh)\s*[:：]?\s*(\d{4})/i);
+  if (match) {
+    const yr = Number(match[1]);
+    if (yr > 1900 && yr <= new Date().getFullYear()) return yr;
+  }
+  return undefined;
+}
+
 function isYouthTNSVUnder35(m: RawDiemDanhMember): boolean {
   if (isAuxiliaryMember(m)) return false;
   const cat = (m.category || '').trim();
@@ -169,8 +180,9 @@ function isYouthTNSVUnder35(m: RawDiemDanhMember): boolean {
   if (typeof m.tuoi === 'number' && Number.isFinite(m.tuoi)) {
     return m.tuoi <= 35;
   }
-  if (typeof m.birthYear === 'number' && m.birthYear > 1900) {
-    return currentYear - m.birthYear <= 35;
+  const by = extractBirthYear(m);
+  if (by) {
+    return currentYear - by <= 35;
   }
   return true;
 }
@@ -314,7 +326,7 @@ export async function syncFromDiemDanhFirestore(
           ? `${m.category || 'Sinh viên'} • Nhà Sinh Viên`
           : `${m.category || ''}${isMulti ? ` (${wsLabel})` : ''}`,
         joinDate: m.createdAt ? m.createdAt.slice(0, 10) : '',
-        birthYear: m.birthYear,
+        birthYear: extractBirthYear(m),
         note: m.note || '',
       });
     });

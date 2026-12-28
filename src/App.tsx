@@ -180,11 +180,13 @@ const AppContent: React.FC<{
           }
         }
         setApiConnected(false);
+        const errCode = (err as { code?: string } | null)?.code || '';
+        const errRaw = err instanceof Error ? err.message : String(err);
         const errMsg = isPerm
           ? `Tài khoản ${firebaseUser?.email || ''} chưa được cấp quyền đọc dữ liệu trên app Diem-danh-test`
-          : 'Không thể đồng bộ dữ liệu từ Firebase Firestore';
+          : `Không thể đồng bộ dữ liệu từ Firebase Firestore${errCode ? ` (${errCode})` : ''}: ${errRaw}`;
         setSyncMessage(errMsg);
-        if (!silent) message.error(errMsg);
+        if (!silent) message.error(errMsg, 6);
       } finally {
         setSyncingMetrics(false);
       }
