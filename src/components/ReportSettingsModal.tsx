@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Form, Input, Modal } from 'antd';
 import type { ReportMetadata } from '../types/report';
 
@@ -16,6 +16,12 @@ export const ReportSettingsModal: React.FC<ReportSettingsModalProps> = ({
   onCancel,
 }) => {
   const [form] = Form.useForm<ReportMetadata>();
+
+  useEffect(() => {
+    if (open) {
+      form.setFieldsValue(metadata);
+    }
+  }, [open, metadata, form]);
 
   const handleOk = async () => {
     const values = await form.validateFields();

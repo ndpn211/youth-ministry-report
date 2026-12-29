@@ -1,20 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { App as AntdApp, Button, Card, Input, Modal, Space, Typography } from 'antd';
 import { CalendarPlus, ExternalLink, Settings2 } from 'lucide-react';
+import {
+  getCachedCalendarId,
+  saveReportSettingsToCloud,
+  setCachedCalendarId,
+  subscribeReportSettingsFromCloud,
+} from '../services/reportSettingsCloud';
 
 const { Text } = Typography;
-
-const CALENDAR_ID_STORAGE_KEY = 'youth_report_google_calendar_id';
-
-function loadSavedCalendarId(): string {
-  const envId = (import.meta.env.VITE_GOOGLE_CALENDAR_ID as string | undefined)?.trim();
-  try {
-    const localId = window.localStorage.getItem(CALENDAR_ID_STORAGE_KEY)?.trim();
-    return localId || envId || '';
-  } catch {
-    return envId || '';
-  }
-}
 
 interface SubscribeCalendarButtonProps {
   isPresentation?: boolean;
@@ -24,33 +18,46 @@ export const SubscribeCalendarButton: React.FC<SubscribeCalendarButtonProps> = (
   isPresentation = false,
 }) => {
   const { message } = AntdApp.useApp();
-  const [calendarId, setCalendarId] = useState<string>(() => loadSavedCalendarId());
+  const [calendarId, setCalendarId] = useState<string>(() => getCachedCalendarId());
   const [configOpen, setConfigOpen] = useState(false);
   const [draftId, setDraftId] = useState(calendarId);
+
+  useEffect(() => {
+    const unsubscribe = subscribeReportSettingsFromCloud((remote) => {
+      if (remote && typeof remote.calendarId === 'string') {
+        const cleaned = remote.calendarId.trim();
+        setCachedCalendarId(cleaned);
+        setCalendarId(cleaned);
+        setDraftId(cleaned);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   const trimmedId = calendarId.trim();
   const subscribeUrl = trimmedId
     ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(trimmedId)}`
     : '';
 
-  const handleSaveCalendarId = () => {
+  const handleSaveCalendarId = async () => {
     const cleaned = draftId.trim();
-    try {
-      if (cleaned) {
-        window.localStorage.setItem(CALENDAR_ID_STORAGE_KEY, cleaned);
-      } else {
-        window.localStorage.removeItem(CALENDAR_ID_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage errors
-    }
+    setCachedCalendarId(cleaned);
     setCalendarId(cleaned);
     setConfigOpen(false);
-    message.success(
-      cleaned
-        ? 'Đã lưu Calendar ID dùng chung!'
-        : 'Đã xóa Calendar ID cục bộ.',
-    );
+    try {
+      await saveReportSettingsToCloud({ calendarId: cleaned });
+      message.success(
+        cleaned
+          ? 'Đã lưu & đồng bộ Calendar ID dùng chung lên cloud!'
+          : 'Đã xóa Calendar ID dùng chung trên cloud.',
+      );
+    } catch {
+      message.warning(
+        cleaned
+          ? 'Đã lưu tạm Calendar ID trên thiết bị (cần quyền Admin để đồng bộ lên cloud).'
+          : 'Đã xóa Calendar ID cục bộ.',
+      );
+    }
   };
 
   if (isPresentation && !trimmedId) {

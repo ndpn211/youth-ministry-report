@@ -71,6 +71,10 @@ import {
   saveRbacUsers,
 } from './services/rbacStorage';
 import { loadReportDataSync, reportStorage } from './services/storage';
+import {
+  saveReportSettingsToCloud,
+  subscribeReportSettingsFromCloud,
+} from './services/reportSettingsCloud';
 import type { MemberOverride, RbacUser, ReportData } from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
 import { Slide2Metrics } from './slides/Slide2Metrics';
@@ -190,6 +194,22 @@ const AppContent: React.FC<{
       if (unsubscribe) unsubscribe();
     };
   }, [message]);
+
+  // Realtime sync of shared report settings (metadata, careConfig) from Firestore
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const unsubscribe = subscribeReportSettingsFromCloud((remote) => {
+      if (!remote) return;
+      setData((prev) => ({
+        ...prev,
+        metadata: remote.metadata ? { ...prev.metadata, ...remote.metadata } : prev.metadata,
+        careConfig: remote.careConfig
+          ? { ...prev.careConfig, ...remote.careConfig }
+          : prev.careConfig,
+      }));
+    });
+    return () => unsubscribe();
+  }, [firebaseUser?.uid]);
 
   const handleSyncData = useCallback(
     async (silent = false, targetWs: DiemDanhWorkspaceFilter = workspaceId) => {
@@ -1089,10 +1109,22 @@ const AppContent: React.FC<{
       <ReportSettingsModal
         open={settingsOpen}
         metadata={data.metadata}
-        onSave={(metadata) => {
+        onSave={async (metadata) => {
           setData((prev) => ({ ...prev, metadata }));
           setSettingsOpen(false);
-          message.success('Đã cập nhật thông tin báo cáo');
+          try {
+            await saveReportSettingsToCloud({
+              metadata,
+              updatedBy: firebaseUser?.email || 'admin',
+            });
+            message.success('Đã lưu & đồng bộ thông tin báo cáo lên cloud');
+          } catch (err) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            message.warning(
+              `Đã lưu tạm trên thiết bị, nhưng chưa đồng bộ được lên cloud (${errMsg}). Hãy đăng nhập tài khoản Admin để đồng bộ.`,
+              6,
+            );
+          }
         }}
         onCancel={() => setSettingsOpen(false)}
       />
