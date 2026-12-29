@@ -347,8 +347,7 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
               icon={<Wifi size={12} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
               style={{ borderRadius: 999, padding: '3px 12px', margin: 0 }}
             >
-              Đã đồng bộ dữ liệu thật từ app Điểm danh (Chế độ chỉ đọc)
-              {lastSyncedAt ? ` • Cập nhật lúc ${lastSyncedAt}` : ''}
+              {lastSyncedAt ? `Cập nhật lúc ${lastSyncedAt}` : 'Đã cập nhật'}
             </Tag>
           ) : (
             <Alert
