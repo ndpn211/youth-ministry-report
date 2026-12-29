@@ -284,9 +284,6 @@ export const Slide2Metrics: React.FC<Slide2MetricsProps> = ({
         isPresentation={isPresentation}
         extra={
           <Space wrap>
-            <Tag color="geekblue" style={{ borderRadius: 999, margin: 0, fontWeight: 600 }}>
-              TNSV ≤ 35 tuổi ({youthMembers.length} HS)
-            </Tag>
             {availableYears.length > 0 && (
               <Select
                 size="small"
