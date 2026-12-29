@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   App as AntdApp,
   Button,
@@ -140,8 +140,6 @@ const AppContent: React.FC<{
     rbacUsers,
   );
   const permissions = getRolePermissions(currentRole);
-
-  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     reportStorage.save(data);
@@ -921,25 +919,11 @@ const AppContent: React.FC<{
             </Space>
           </Header>
 
-          {/* Main Content Area with Touch Swipe on Mobile */}
+          {/* Main Content Area */}
           <Content
             style={{
               padding: isMobile ? '12px 10px 84px' : '14px 20px 24px',
               width: '100%',
-            }}
-            onTouchStart={(e) => {
-              if (!isMobile) return;
-              touchStartX.current = e.touches[0].clientX;
-            }}
-            onTouchEnd={(e) => {
-              if (!isMobile || touchStartX.current === null) return;
-              const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-              if (deltaX < -70 && currentSlideIndex < SLIDE_DEFINITIONS.length - 1) {
-                setCurrentSlideIndex((i) => i + 1);
-              } else if (deltaX > 70 && currentSlideIndex > 0) {
-                setCurrentSlideIndex((i) => i - 1);
-              }
-              touchStartX.current = null;
             }}
           >
             <AnimatePresence mode="wait">
