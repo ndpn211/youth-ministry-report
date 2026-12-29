@@ -712,7 +712,12 @@ export const MeetingMinutesView: React.FC<MeetingMinutesViewProps> = ({
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={isMobile ? '100%' : 'min(820px, 92vw)'}
+        width="100%"
+        styles={{
+          body: {
+            padding: isMobile ? '16px' : '20px 32px',
+          },
+        }}
         title={
           <Space>
             <FileText size={18} color="#2563eb" />
@@ -903,13 +908,14 @@ export const MeetingMinutesView: React.FC<MeetingMinutesViewProps> = ({
             </Row>
 
             {/* Discussion & Decisions */}
-            <Row gutter={[12, 12]}>
-              <Col xs={24} md={12}>
-                <Text strong style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>
+            <Row gutter={[20, 20]}>
+              <Col xs={24}>
+                <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>
                   Nội dung thảo luận
                 </Text>
                 <Input.TextArea
-                  rows={5}
+                  autoSize={{ minRows: 8, maxRows: 24 }}
+                  style={{ fontSize: 15, lineHeight: 1.6 }}
                   disabled={isPresentation}
                   value={editingDraft.discussion}
                   onChange={(e) =>
@@ -918,12 +924,13 @@ export const MeetingMinutesView: React.FC<MeetingMinutesViewProps> = ({
                   placeholder="Tóm tắt các ý kiến, tình hình chăm sóc, góp ý..."
                 />
               </Col>
-              <Col xs={24} md={12}>
-                <Text strong style={{ fontSize: 12.5, display: 'block', marginBottom: 4 }}>
+              <Col xs={24}>
+                <Text strong style={{ fontSize: 14, display: 'block', marginBottom: 6 }}>
                   Quyết định đã chốt
                 </Text>
                 <Input.TextArea
-                  rows={5}
+                  autoSize={{ minRows: 8, maxRows: 24 }}
+                  style={{ fontSize: 15, lineHeight: 1.6 }}
                   disabled={isPresentation}
                   value={editingDraft.decisions}
                   onChange={(e) =>
