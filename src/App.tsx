@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   App as AntdApp,
   Button,
@@ -75,7 +75,29 @@ import {
   saveReportSettingsToCloud,
   subscribeReportSettingsFromCloud,
 } from './services/reportSettingsCloud';
-import type { MemberOverride, RbacUser, ReportData } from './types/report';
+import {
+  pushCollectionBatchToCloud,
+  saveMemberOverridesToCloud,
+  saveRbacUsersToCloud,
+  subscribeMemberOverridesFromCloud,
+  subscribeRbacUsersFromCloud,
+  subscribeReportWorkspaceCollection,
+  syncCollectionDiffToCloud,
+  type ReportWorkspaceSubcollection,
+} from './services/reportDataCloud';
+import type {
+  AgeGroupServant,
+  BudgetItem,
+  CoordinationTask,
+  MeetingMinute,
+  Member,
+  MemberOverride,
+  MinistryEvent,
+  MinistryGoal,
+  RbacUser,
+  ReportData,
+  StudentCareRecord,
+} from './types/report';
 import { Slide1Members } from './slides/Slide1Members';
 import { Slide2Metrics } from './slides/Slide2Metrics';
 import { Slide3Events } from './slides/Slide3Events';
@@ -210,6 +232,215 @@ const AppContent: React.FC<{
     });
     return () => unsubscribe();
   }, [firebaseUser?.uid]);
+
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const memberOverridesRef = useRef(memberOverrides);
+  memberOverridesRef.current = memberOverrides;
+  const rbacUsersRef = useRef(rbacUsers);
+  rbacUsersRef.current = rbacUsers;
+  const migratedCollectionsRef = useRef<Set<string>>(new Set());
+
+  const syncReportCollection = useCallback(
+    <T extends { id: string }>(
+      subcol: ReportWorkspaceSubcollection,
+      prevItems: T[],
+      nextItems: T[],
+    ) => {
+      if (!firebaseUser) return;
+      void syncCollectionDiffToCloud(subcol, prevItems, nextItems).catch((err) => {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        message.warning(
+          `Đã lưu tạm trên thiết bị, nhưng chưa đồng bộ được lên cloud (${errMsg}).`,
+          5,
+        );
+      });
+    },
+    [firebaseUser, message],
+  );
+
+  // Realtime sync of workspace collections (events, tasks, meetingMinutes, ageGroupServants, budgets, goals, manualMembers, careRecords)
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const isAdminUser = currentRole === 'admin';
+    const unsubs: Array<() => void> = [];
+
+    const handleMigrationOrSet = <T extends { id: string }>(
+      subcol: ReportWorkspaceSubcollection,
+      remoteItems: T[],
+      isEmpty: boolean,
+      getLocalItems: () => T[],
+      applyRemote: (items: T[]) => void,
+    ) => {
+      if (isEmpty && isAdminUser && !migratedCollectionsRef.current.has(subcol)) {
+        const localItems = getLocalItems();
+        if (localItems.length > 0) {
+          migratedCollectionsRef.current.add(subcol);
+          void pushCollectionBatchToCloud(subcol, localItems).catch(() => {});
+          return;
+        }
+      }
+      applyRemote(remoteItems);
+    };
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<MinistryEvent>('events', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'events',
+          items,
+          isEmpty,
+          () => dataRef.current.events || [],
+          (remote) => setData((prev) => ({ ...prev, events: remote })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<CoordinationTask>('tasks', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'tasks',
+          items,
+          isEmpty,
+          () => dataRef.current.tasks || [],
+          (remote) => setData((prev) => ({ ...prev, tasks: remote })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<MeetingMinute>('meetingMinutes', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'meetingMinutes',
+          items,
+          isEmpty,
+          () => dataRef.current.meetingMinutes || [],
+          (remote) =>
+            setData((prev) => ({
+              ...prev,
+              meetingMinutes: [...remote].sort((a, b) =>
+                (b.meetingDate || '').localeCompare(a.meetingDate || ''),
+              ),
+            })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<AgeGroupServant>('ageGroupServants', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'ageGroupServants',
+          items,
+          isEmpty,
+          () => dataRef.current.ageGroupServants || [],
+          (remote) => setData((prev) => ({ ...prev, ageGroupServants: remote })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<BudgetItem>('budgets', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'budgets',
+          items,
+          isEmpty,
+          () => dataRef.current.budgets || [],
+          (remote) => setData((prev) => ({ ...prev, budgets: remote })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<MinistryGoal>('goals', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'goals',
+          items,
+          isEmpty,
+          () => dataRef.current.goals || [],
+          (remote) => setData((prev) => ({ ...prev, goals: remote })),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<Member>('manualMembers', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'manualMembers',
+          items,
+          isEmpty,
+          () =>
+            (dataRef.current.members || []).filter(
+              (m) => m.isManual || m.id.startsWith('mem-'),
+            ),
+          (remoteManual) =>
+            setData((prev) => {
+              const syncedOnly = prev.members.filter(
+                (m) => !m.isManual && !m.id.startsWith('mem-'),
+              );
+              return { ...prev, members: [...remoteManual, ...syncedOnly] };
+            }),
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeReportWorkspaceCollection<StudentCareRecord>('careRecords', (items, isEmpty) => {
+        handleMigrationOrSet(
+          'careRecords',
+          items,
+          isEmpty,
+          () => dataRef.current.careRecords || [],
+          (remote) => {
+            if (remote.length > 0) {
+              setData((prev) => ({ ...prev, careRecords: remote }));
+            }
+          },
+        );
+      }),
+    );
+
+    unsubs.push(
+      subscribeMemberOverridesFromCloud((remoteOverrides, isEmpty) => {
+        if (isEmpty && isAdminUser && !migratedCollectionsRef.current.has('member_overrides')) {
+          const localOv = memberOverridesRef.current;
+          if (Object.keys(localOv).length > 0) {
+            migratedCollectionsRef.current.add('member_overrides');
+            void saveMemberOverridesToCloud(localOv).catch(() => {});
+            return;
+          }
+        }
+        if (!isEmpty) {
+          setMemberOverrides(remoteOverrides);
+          setData((prev) => ({
+            ...prev,
+            members: prev.members.map((m) => {
+              const ov = remoteOverrides[m.id];
+              return ov?.category ? { ...m, category: ov.category } : m;
+            }),
+          }));
+        }
+      }),
+    );
+
+    unsubs.push(
+      subscribeRbacUsersFromCloud((remoteUsers, isEmpty) => {
+        if (isEmpty && isAdminUser && !migratedCollectionsRef.current.has('rbac_users')) {
+          const localUsers = rbacUsersRef.current;
+          if (localUsers.length > 0) {
+            migratedCollectionsRef.current.add('rbac_users');
+            void saveRbacUsersToCloud(localUsers).catch(() => {});
+            return;
+          }
+        }
+        if (!isEmpty && remoteUsers.length > 0) {
+          setRbacUsers(remoteUsers);
+        }
+      }),
+    );
+
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [firebaseUser?.uid, currentRole]);
 
   const handleSyncData = useCallback(
     async (silent = false, targetWs: DiemDanhWorkspaceFilter = workspaceId) => {
@@ -425,7 +656,18 @@ const AppContent: React.FC<{
               <Slide1Members
                 members={data.members}
                 onChange={(members) => {
-                  setMemberOverrides((prevOv) => computeMemberOverrides(members, prevOv));
+                  const nextOv = computeMemberOverrides(members, memberOverridesRef.current);
+                  setMemberOverrides(nextOv);
+                  if (firebaseUser) {
+                    void saveMemberOverridesToCloud(nextOv).catch(() => {});
+                  }
+                  const prevManual = (dataRef.current.members || []).filter(
+                    (m) => m.isManual || m.id.startsWith('mem-'),
+                  );
+                  const nextManual = members.filter(
+                    (m) => m.isManual || m.id.startsWith('mem-'),
+                  );
+                  syncReportCollection('manualMembers', prevManual, nextManual);
                   setData((prev) => ({ ...prev, members }));
                 }}
                 isPresentation={isPresentation || !permissions.canEditSlide1}
@@ -434,9 +676,14 @@ const AppContent: React.FC<{
               <AgeGroupServantsPanel
                 servants={data.ageGroupServants || []}
                 members={data.members}
-                onChange={(ageGroupServants) =>
-                  setData((prev) => ({ ...prev, ageGroupServants }))
-                }
+                onChange={(ageGroupServants) => {
+                  syncReportCollection(
+                    'ageGroupServants',
+                    dataRef.current.ageGroupServants || [],
+                    ageGroupServants,
+                  );
+                  setData((prev) => ({ ...prev, ageGroupServants }));
+                }}
                 isPresentation={isPresentation || !permissions.canEditSlide1}
               />
             ) : (
@@ -444,8 +691,23 @@ const AppContent: React.FC<{
                 careRecords={data.careRecords}
                 careConfig={data.careConfig}
                 members={data.members}
-                onChangeRecords={(careRecords) => setData((prev) => ({ ...prev, careRecords }))}
-                onChangeConfig={(careConfig) => setData((prev) => ({ ...prev, careConfig }))}
+                onChangeRecords={(careRecords) => {
+                  syncReportCollection(
+                    'careRecords',
+                    dataRef.current.careRecords || [],
+                    careRecords,
+                  );
+                  setData((prev) => ({ ...prev, careRecords }));
+                }}
+                onChangeConfig={(careConfig) => {
+                  setData((prev) => ({ ...prev, careConfig }));
+                  if (firebaseUser) {
+                    void saveReportSettingsToCloud({
+                      careConfig,
+                      updatedBy: firebaseUser.email || 'admin',
+                    }).catch(() => {});
+                  }
+                }}
                 isPresentation={isPresentation || !permissions.canEditSlide1}
               />
             )}
@@ -515,77 +777,87 @@ const AppContent: React.FC<{
                 events={data.events}
             tasks={data.tasks}
             budgets={data.budgets}
-            onChangeEvents={(events) => setData((prev) => ({ ...prev, events }))}
-            onChangeTasks={(tasks) => setData((prev) => ({ ...prev, tasks }))}
+            onChangeEvents={(events) => {
+              syncReportCollection('events', dataRef.current.events || [], events);
+              setData((prev) => ({ ...prev, events }));
+            }}
+            onChangeTasks={(tasks) => {
+              syncReportCollection('tasks', dataRef.current.tasks || [], tasks);
+              setData((prev) => ({ ...prev, tasks }));
+            }}
             onSaveWorkspace={(updatedEvent, updatedEventTasks) => {
-              setData((prev) => {
-                const nextEvents = prev.events.map((e) =>
-                  e.id === updatedEvent.id ? updatedEvent : e,
-                );
-                const otherTasks = prev.tasks.filter((t) => t.eventId !== updatedEvent.id);
-                const nextTasks = [...otherTasks, ...updatedEventTasks];
+              const prev = dataRef.current;
+              const nextEvents = prev.events.map((e) =>
+                e.id === updatedEvent.id ? updatedEvent : e,
+              );
+              const otherTasks = prev.tasks.filter((t) => t.eventId !== updatedEvent.id);
+              const nextTasks = [...otherTasks, ...updatedEventTasks];
 
-                // Auto-aggregate financial rows from event spreadsheet into Slide 4 (budgets)
-                const manualBudgets = prev.budgets.filter(
-                  (b) => !(b.eventId === updatedEvent.id && b.linkedTaskId),
-                );
-                const syncedBudgets = updatedEventTasks
-                  .filter(
-                    (t) =>
-                      (t.quantity ?? 1) * (t.unitPrice ?? 0) > 0 ||
-                      (t.actualAmount ?? 0) > 0,
-                  )
-                  .map((t) => {
-                    const est = (t.quantity ?? 1) * (t.unitPrice ?? 0);
-                    const act = t.actualAmount ?? 0;
-                    return {
-                      id: `bdg-sync-${t.id}`,
-                      eventId: updatedEvent.id,
-                      linkedTaskId: t.id,
-                      itemName: t.title || 'Khoản chi hoạt động',
-                      category: t.department || 'Ẩm thực & Hậu cần',
-                      estimatedAmount: est,
-                      actualAmount: act,
-                      status: (act >= est && est > 0
-                        ? 'Đã quyết toán'
-                        : act > 0
-                        ? 'Đang chi'
-                        : 'Chưa chi') as 'Đã quyết toán' | 'Đang chi' | 'Chưa chi',
-                      note: t.note,
-                    };
-                  });
-                const nextBudgets = [...manualBudgets, ...syncedBudgets];
+              // Auto-aggregate financial rows from event spreadsheet into Slide 4 (budgets)
+              const manualBudgets = prev.budgets.filter(
+                (b) => !(b.eventId === updatedEvent.id && b.linkedTaskId),
+              );
+              const syncedBudgets = updatedEventTasks
+                .filter(
+                  (t) =>
+                    (t.quantity ?? 1) * (t.unitPrice ?? 0) > 0 ||
+                    (t.actualAmount ?? 0) > 0,
+                )
+                .map((t) => {
+                  const est = (t.quantity ?? 1) * (t.unitPrice ?? 0);
+                  const act = t.actualAmount ?? 0;
+                  return {
+                    id: `bdg-sync-${t.id}`,
+                    eventId: updatedEvent.id,
+                    linkedTaskId: t.id,
+                    itemName: t.title || 'Khoản chi hoạt động',
+                    category: t.department || 'Ẩm thực & Hậu cần',
+                    estimatedAmount: est,
+                    actualAmount: act,
+                    status: (act >= est && est > 0
+                      ? 'Đã quyết toán'
+                      : act > 0
+                      ? 'Đang chi'
+                      : 'Chưa chi') as 'Đã quyết toán' | 'Đang chi' | 'Chưa chi',
+                    note: t.note,
+                  };
+                });
+              const nextBudgets = [...manualBudgets, ...syncedBudgets];
 
-                // Auto-aggregate task completion % into Slide 5 (goals)
-                const totalTasksCount = nextTasks.length;
-                const doneTasksCount = nextTasks.filter((t) => t.status === 'Hoàn thành').length;
-                const completionPct =
-                  totalTasksCount > 0
-                    ? Math.round((doneTasksCount / totalTasksCount) * 100)
-                    : 0;
-                const autoGoalId = 'goal-auto-tasks';
-                const hasAutoGoal = prev.goals.some((g) => g.id === autoGoalId);
-                const autoGoal = {
-                  id: autoGoalId,
-                  title: 'Tiến độ hoàn thành đầu việc các hoạt động',
-                  category: 'Đào tạo nhân sự',
-                  unit: '%',
-                  targetValue: 100,
-                  actualValue: completionPct,
-                  note: `Tổng hợp tự động: ${doneTasksCount}/${totalTasksCount} đầu việc đã hoàn thành`,
-                };
-                const nextGoals = hasAutoGoal
-                  ? prev.goals.map((g) => (g.id === autoGoalId ? autoGoal : g))
-                  : [autoGoal, ...prev.goals];
+              // Auto-aggregate task completion % into Slide 5 (goals)
+              const totalTasksCount = nextTasks.length;
+              const doneTasksCount = nextTasks.filter((t) => t.status === 'Hoàn thành').length;
+              const completionPct =
+                totalTasksCount > 0
+                  ? Math.round((doneTasksCount / totalTasksCount) * 100)
+                  : 0;
+              const autoGoalId = 'goal-auto-tasks';
+              const hasAutoGoal = prev.goals.some((g) => g.id === autoGoalId);
+              const autoGoal = {
+                id: autoGoalId,
+                title: 'Tiến độ hoàn thành đầu việc các hoạt động',
+                category: 'Đào tạo nhân sự',
+                unit: '%',
+                targetValue: 100,
+                actualValue: completionPct,
+                note: `Tổng hợp tự động: ${doneTasksCount}/${totalTasksCount} đầu việc đã hoàn thành`,
+              };
+              const nextGoals = hasAutoGoal
+                ? prev.goals.map((g) => (g.id === autoGoalId ? autoGoal : g))
+                : [autoGoal, ...prev.goals];
 
-                return {
-                  ...prev,
-                  events: nextEvents,
-                  tasks: nextTasks,
-                  budgets: nextBudgets,
-                  goals: nextGoals,
-                };
-              });
+              syncReportCollection('events', prev.events || [], nextEvents);
+              syncReportCollection('tasks', prev.tasks || [], nextTasks);
+              syncReportCollection('budgets', prev.budgets || [], nextBudgets);
+              syncReportCollection('goals', prev.goals || [], nextGoals);
+
+              setData((curr) => ({
+                ...curr,
+                events: nextEvents,
+                tasks: nextTasks,
+                budgets: nextBudgets,
+                goals: nextGoals,
+              }));
             }}
             isPresentation={isPresentation || !permissions.canEditSlide3}
           />
@@ -596,9 +868,14 @@ const AppContent: React.FC<{
                 metrics={data.metrics}
                 weekLabel={data.careConfig.weekLabel}
                 metadata={data.metadata}
-                onChange={(meetingMinutes) =>
-                  setData((prev) => ({ ...prev, meetingMinutes }))
-                }
+                onChange={(meetingMinutes) => {
+                  syncReportCollection(
+                    'meetingMinutes',
+                    dataRef.current.meetingMinutes || [],
+                    meetingMinutes,
+                  );
+                  setData((prev) => ({ ...prev, meetingMinutes }));
+                }}
                 isPresentation={isPresentation || !permissions.canEditSlide3}
               />
             )}
@@ -609,7 +886,10 @@ const AppContent: React.FC<{
           <Slide5Finance
             budgets={data.budgets}
             events={data.events}
-            onChange={(budgets) => setData((prev) => ({ ...prev, budgets }))}
+            onChange={(budgets) => {
+              syncReportCollection('budgets', dataRef.current.budgets || [], budgets);
+              setData((prev) => ({ ...prev, budgets }));
+            }}
             isPresentation={isPresentation || !permissions.canEditSlide4}
           />
         );
@@ -617,7 +897,10 @@ const AppContent: React.FC<{
         return (
           <Slide6Goals
             goals={data.goals}
-            onChange={(goals) => setData((prev) => ({ ...prev, goals }))}
+            onChange={(goals) => {
+              syncReportCollection('goals', dataRef.current.goals || [], goals);
+              setData((prev) => ({ ...prev, goals }));
+            }}
             isPresentation={isPresentation || !permissions.canEditSlide5}
           />
         );
@@ -1135,7 +1418,34 @@ const AppContent: React.FC<{
         data={data}
         permissions={permissions}
         onApply={(nextData) => {
-          setMemberOverrides((prevOv) => computeMemberOverrides(nextData.members, prevOv));
+          const prev = dataRef.current;
+          const nextOv = computeMemberOverrides(nextData.members, memberOverridesRef.current);
+          setMemberOverrides(nextOv);
+          if (firebaseUser) {
+            void saveMemberOverridesToCloud(nextOv).catch(() => {});
+          }
+          const prevManual = (prev.members || []).filter(
+            (m) => m.isManual || m.id.startsWith('mem-'),
+          );
+          const nextManual = (nextData.members || []).filter(
+            (m) => m.isManual || m.id.startsWith('mem-'),
+          );
+          syncReportCollection('manualMembers', prevManual, nextManual);
+          syncReportCollection('events', prev.events || [], nextData.events || []);
+          syncReportCollection('tasks', prev.tasks || [], nextData.tasks || []);
+          syncReportCollection('budgets', prev.budgets || [], nextData.budgets || []);
+          syncReportCollection('goals', prev.goals || [], nextData.goals || []);
+          syncReportCollection('careRecords', prev.careRecords || [], nextData.careRecords || []);
+          syncReportCollection(
+            'ageGroupServants',
+            prev.ageGroupServants || [],
+            nextData.ageGroupServants || [],
+          );
+          syncReportCollection(
+            'meetingMinutes',
+            prev.meetingMinutes || [],
+            nextData.meetingMinutes || [],
+          );
           setData(nextData);
           setQuickEntryOpen(false);
         }}
@@ -1146,7 +1456,12 @@ const AppContent: React.FC<{
       <RbacManagerModal
         open={rbacModalOpen}
         users={rbacUsers}
-        onChangeUsers={setRbacUsers}
+        onChangeUsers={(nextUsers) => {
+          setRbacUsers(nextUsers);
+          if (firebaseUser) {
+            void saveRbacUsersToCloud(nextUsers).catch(() => {});
+          }
+        }}
         onCancel={() => setRbacModalOpen(false)}
       />
 
