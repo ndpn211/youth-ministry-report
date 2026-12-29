@@ -22,6 +22,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   CalendarDays,
+  CloudUpload,
   FileSpreadsheet,
   FileText,
   HeartHandshake,
@@ -589,6 +590,43 @@ const AppContent: React.FC<{
     message.success('Đã xóa toàn bộ dữ liệu cục bộ');
   };
 
+  const handlePushLocalToCloud = async () => {
+    if (!firebaseUser) {
+      message.warning('Vui lòng đăng nhập tài khoản Admin trước khi đồng bộ lên Cloud.');
+      return;
+    }
+    const curr = dataRef.current;
+    const hide = message.loading('Đang đẩy toàn bộ dữ liệu lên Cloud...', 0);
+    try {
+      const manualMembers = (curr.members || []).filter(
+        (m) => m.isManual || m.id.startsWith('mem-'),
+      );
+      await Promise.all([
+        saveReportSettingsToCloud({
+          metadata: curr.metadata,
+          careConfig: curr.careConfig,
+          updatedBy: firebaseUser.email || 'admin',
+        }),
+        pushCollectionBatchToCloud('events', curr.events || []),
+        pushCollectionBatchToCloud('tasks', curr.tasks || []),
+        pushCollectionBatchToCloud('meetingMinutes', curr.meetingMinutes || []),
+        pushCollectionBatchToCloud('ageGroupServants', curr.ageGroupServants || []),
+        pushCollectionBatchToCloud('budgets', curr.budgets || []),
+        pushCollectionBatchToCloud('goals', curr.goals || []),
+        pushCollectionBatchToCloud('manualMembers', manualMembers),
+        pushCollectionBatchToCloud('careRecords', curr.careRecords || []),
+        saveMemberOverridesToCloud(memberOverridesRef.current),
+        saveRbacUsersToCloud(rbacUsersRef.current),
+      ]);
+      hide();
+      message.success('Đã đẩy toàn bộ dữ liệu lên Cloud thành công! Các thiết bị khác sẽ tự cập nhật.');
+    } catch (err) {
+      hide();
+      const errMsg = err instanceof Error ? err.message : String(err);
+      message.error(`Không thể đẩy dữ liệu lên Cloud: ${errMsg}`, 6);
+    }
+  };
+
   const handleExportExcel = () => {
     exportReportToExcel(data);
     message.success('Đã xuất file Excel (7 sheets) thành công');
@@ -1049,6 +1087,24 @@ const AppContent: React.FC<{
               )}
               {permissions.canManageRbac && (
                 <Popconfirm
+                  title="Đẩy toàn bộ dữ liệu trên máy này lên Cloud?"
+                  description="Dùng khi bạn vừa nhập dữ liệu cũ trên trình duyệt này và muốn đồng bộ sang các thiết bị khác."
+                  okText="Đẩy lên Cloud"
+                  cancelText="Hủy"
+                  onConfirm={handlePushLocalToCloud}
+                >
+                  <Button
+                    block
+                    size="small"
+                    icon={<CloudUpload size={14} />}
+                    style={{ justifyContent: siderCollapsed ? 'center' : 'flex-start' }}
+                  >
+                    {!siderCollapsed && 'Đẩy dữ liệu lên Cloud'}
+                  </Button>
+                </Popconfirm>
+              )}
+              {permissions.canManageRbac && (
+                <Popconfirm
                   title="Xóa toàn bộ dữ liệu cục bộ?"
                   description="Dữ liệu hiện tại trên trình duyệt sẽ được làm trống."
                   okText="Xóa"
@@ -1359,6 +1415,22 @@ const AppContent: React.FC<{
             >
               Thông tin báo cáo
             </Button>
+          )}
+          {permissions.canManageRbac && (
+            <Popconfirm
+              title="Đẩy toàn bộ dữ liệu trên máy này lên Cloud?"
+              description="Dùng khi bạn muốn đồng bộ dữ liệu cục bộ hiện tại lên Firestore cho các thiết bị khác."
+              okText="Đẩy lên Cloud"
+              cancelText="Hủy"
+              onConfirm={() => {
+                setMobileDrawerOpen(false);
+                void handlePushLocalToCloud();
+              }}
+            >
+              <Button block icon={<CloudUpload size={15} />}>
+                Đẩy dữ liệu lên Cloud
+              </Button>
+            </Popconfirm>
           )}
           {permissions.canManageRbac && (
             <Popconfirm
