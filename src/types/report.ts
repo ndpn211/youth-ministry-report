@@ -16,6 +16,7 @@ export interface Member {
   status: MemberStatus;
   schoolOrJob: string;
   joinDate: string;
+  age?: number;
   birthYear?: number;
   note?: string;
   isManual?: boolean;
@@ -169,9 +170,33 @@ export interface MeetingMinute {
   updatedAt: string;
 }
 
+export interface AgeGroupServant {
+  id: string;
+  fullName: string;
+  contact: string;
+  age?: number;
+  birthYear?: number;
+  group: string; // Phòng/Nhóm sinh hoạt
+  servantRole: string;
+  ageGroupScope: string;
+  note?: string;
+  memberId?: string;
+  createdAt: string;
+}
+
+export interface AttendanceSessionRecord {
+  key: string; // `${memberId}__${sessionId}`
+  memberId: string;
+  sessionId: string; // weekKey / date
+  present: boolean;
+  mask: number;
+}
+
 export interface ReportData {
   metadata: ReportMetadata;
   members: Member[];
+  ageGroupServants?: AgeGroupServant[];
+  attendanceRecords?: AttendanceSessionRecord[];
   metrics: AttendanceMetric[];
   events: MinistryEvent[];
   tasks: CoordinationTask[];

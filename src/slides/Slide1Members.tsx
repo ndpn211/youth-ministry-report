@@ -283,12 +283,13 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       dataIndex: 'birthYear',
       key: 'birthYear',
       width: 105,
-      render: (birthYear?: number) => {
-        if (!birthYear) return <Text type="secondary">—</Text>;
-        const age = new Date().getFullYear() - birthYear;
+      render: (birthYear: number | undefined, record: Member) => {
+        const age =
+          record.age ?? (birthYear ? new Date().getFullYear() - birthYear : undefined);
+        if (!birthYear && !age) return <Text type="secondary">—</Text>;
         return (
           <Text style={{ fontSize: 12.5, whiteSpace: 'nowrap' }}>
-            {birthYear} ({age}t)
+            {birthYear ? `${birthYear} (${age}t)` : `${age} tuổi`}
           </Text>
         );
       },

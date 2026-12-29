@@ -40,6 +40,8 @@ function normalizeReportData(parsed: Partial<ReportData>): ReportData {
   return {
     metadata: { ...EMPTY_REPORT_DATA.metadata, ...parsed.metadata },
     members,
+    ageGroupServants: Array.isArray(parsed.ageGroupServants) ? parsed.ageGroupServants : [],
+    attendanceRecords: Array.isArray(parsed.attendanceRecords) ? parsed.attendanceRecords : [],
     metrics: Array.isArray(parsed.metrics) ? parsed.metrics : [],
     events,
     tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],

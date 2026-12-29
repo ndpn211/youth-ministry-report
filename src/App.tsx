@@ -45,6 +45,7 @@ import {
 import { TnsvLogo } from './components/TnsvLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MeetingMinutesView } from './components/MeetingMinutesView';
+import { AgeGroupServantsPanel } from './components/AgeGroupServantsPanel';
 import { SLIDE_DEFINITIONS } from './data/mockData';
 import { fetchAttendanceMetrics, getAttendanceApiUrl } from './services/attendanceApi';
 import {
@@ -58,8 +59,8 @@ import {
   syncFromDiemDanhFirestore,
   type DiemDanhWorkspaceFilter,
 } from './services/diemDanhFirebase';
+import { syncFromAttendanceApp } from './services/syncMerge';
 import {
-  applyMemberOverrides,
   computeMemberOverrides,
   getRolePermissions,
   loadMemberOverrides,
@@ -114,7 +115,7 @@ const AppContent: React.FC<{
 
   const [data, setData] = useState<ReportData>(() => loadReportDataSync());
   const [currentSlideIndex, setCurrentSlideIndex] = useState<number>(0);
-  const [slide1SubTab, setSlide1SubTab] = useState<'members' | 'care'>('members');
+  const [slide1SubTab, setSlide1SubTab] = useState<'members' | 'servants' | 'care'>('members');
   const [slide3SubTab, setSlide3SubTab] = useState<'events' | 'minutes'>('events');
   const [siderCollapsed, setSiderCollapsed] = useState<boolean>(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState<boolean>(false);
@@ -199,14 +200,7 @@ const AppContent: React.FC<{
           setApiConnected(true);
           setLastSyncedAt(payload.syncedAt);
           setSyncMessage(undefined);
-          setData((prev) => ({
-            ...prev,
-            members: applyMemberOverrides(payload.members, memberOverrides, prev.members),
-            metrics: payload.metrics,
-            careRecords: payload.careRecords,
-            careConfig: { ...prev.careConfig, weekLabel: payload.weekLabel },
-            events: prev.events.length > 0 ? prev.events : payload.activities,
-          }));
+          setData((prev) => syncFromAttendanceApp(payload, prev, memberOverrides));
           if (!silent) {
             message.success(
               `Đã đồng bộ ${payload.members.length} thành viên từ ${payload.syncedWorkspaces.length} Phòng Nhóm (đã giữ nguyên phân loại cục bộ)`,
@@ -380,7 +374,16 @@ const AppContent: React.FC<{
                   onClick={() => setSlide1SubTab('members')}
                   style={{ fontWeight: 600 }}
                 >
-                  Danh sách 4 nhóm ({data.members.length})
+                  Danh sách ({data.members.length})
+                </Button>
+                <Button
+                  size="middle"
+                  type={slide1SubTab === 'servants' ? 'primary' : 'text'}
+                  icon={<ShieldCheck size={15} />}
+                  onClick={() => setSlide1SubTab('servants')}
+                  style={{ fontWeight: 600 }}
+                >
+                  Người phụng sự lứa tuổi ({(data.ageGroupServants || []).length})
                 </Button>
                 <Button
                   size="middle"
@@ -389,12 +392,12 @@ const AppContent: React.FC<{
                   onClick={() => setSlide1SubTab('care')}
                   style={{ fontWeight: 600 }}
                 >
-                  Chăm sóc tuần • 7 nội dung ({data.careRecords.length})
+                  Chăm sóc tuần ({data.careRecords.length})
                 </Button>
               </Space>
               {!isMobile && (
                 <Text type="secondary" style={{ fontSize: 13 }}>
-                  Nguồn: App Điểm danh (Chỉ đọc) + Phân loại riêng
+                  Chỉ đồng bộ 3 nhóm: Thanh niên • Sinh viên • Gia đình trẻ (không ghi đè)
                 </Text>
               )}
             </div>
@@ -405,6 +408,15 @@ const AppContent: React.FC<{
                   setMemberOverrides((prevOv) => computeMemberOverrides(members, prevOv));
                   setData((prev) => ({ ...prev, members }));
                 }}
+                isPresentation={isPresentation || !permissions.canEditSlide1}
+              />
+            ) : slide1SubTab === 'servants' ? (
+              <AgeGroupServantsPanel
+                servants={data.ageGroupServants || []}
+                members={data.members}
+                onChange={(ageGroupServants) =>
+                  setData((prev) => ({ ...prev, ageGroupServants }))
+                }
                 isPresentation={isPresentation || !permissions.canEditSlide1}
               />
             ) : (

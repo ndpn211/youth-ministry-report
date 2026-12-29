@@ -124,6 +124,8 @@ export const EMPTY_REPORT_DATA: ReportData = {
     preparedBy: 'Ban Điều Hành Thanh Niên Sinh Viên',
   },
   members: [],
+  ageGroupServants: [],
+  attendanceRecords: [],
   metrics: [],
   events: [],
   tasks: [],

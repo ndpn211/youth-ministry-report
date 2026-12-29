@@ -18,14 +18,18 @@ import {
 } from 'firebase/firestore';
 import type {
   AttendanceMetric,
+  AttendanceSessionRecord,
   CareStatus,
-  Member,
   MemberCategory,
   MemberStatus,
-  MinistryEvent,
   QuarterCode,
   StudentCareRecord,
 } from '../types/report';
+import {
+  normalizeCompositeKey,
+  type AttendanceSourceMember,
+  type AttendanceSourcePayload,
+} from './syncMerge';
 
 // Firebase config from ndpn211/Diem-danh-test (firebase-applet-config.json)
 const DIEM_DANH_FIREBASE_CONFIG = {
@@ -158,14 +162,6 @@ interface RawFollowUpDoc {
   updatedAt?: unknown;
 }
 
-interface RawActivityDoc {
-  id: string;
-  title?: string;
-  date?: unknown;
-  location?: string;
-  description?: string;
-}
-
 function toIsoDateString(val: unknown): string {
   if (!val) return '';
   if (typeof val === 'string') {
@@ -214,35 +210,54 @@ function extractBirthYear(m: RawDiemDanhMember): number | undefined {
   return undefined;
 }
 
-function isYouthTNSVUnder35(m: RawDiemDanhMember): boolean {
+function isTargetAgeGroup(m: RawDiemDanhMember): boolean {
   if (isAuxiliaryMember(m)) return false;
+  if (m.inStudentDorm === true) return true;
   const cat = (m.category || '').trim();
-  if (cat === 'Gia đình trẻ' || cat === 'Trung lão') return false;
+  const catLower = cat.toLowerCase();
 
-  const currentYear = new Date().getFullYear();
-  if (typeof m.tuoi === 'number' && Number.isFinite(m.tuoi)) {
-    return m.tuoi <= 35;
+  // Explicitly skip non-target groups
+  if (catLower.includes('trung lão') || catLower.includes('thiếu nhi') || catLower.includes('cao niên')) {
+    return false;
   }
-  const by = extractBirthYear(m);
-  if (by) {
-    return currentYear - by <= 35;
+
+  // Strictly match the 3 allowed groups: Thanh niên, Sinh viên, Gia đình trẻ
+  if (
+    /^sv\s*[1-6]?$/i.test(cat) ||
+    catLower.includes('sinh viên') ||
+    catLower.includes('thanh niên') ||
+    catLower.includes('tn đi làm') ||
+    catLower === 'tn' ||
+    catLower.includes('gia đình trẻ') ||
+    catLower === 'gđt'
+  ) {
+    return true;
   }
-  return true;
+  return false;
+}
+
+function extractAge(m: RawDiemDanhMember, birthYear?: number): number | undefined {
+  if (typeof m.tuoi === 'number' && Number.isFinite(m.tuoi) && m.tuoi > 0) {
+    return m.tuoi;
+  }
+  if (birthYear && birthYear > 1900) {
+    return new Date().getFullYear() - birthYear;
+  }
+  return undefined;
 }
 
 function mapMemberCategory(m: RawDiemDanhMember): MemberCategory {
   if (m.inStudentDorm === true) return 'Nhà sinh viên';
   const cat = (m.category || '').trim();
-  const noteLower = (m.note || '').toLowerCase();
+  const catLower = cat.toLowerCase();
+  if (/^sv\s*[1-6]?$/i.test(cat) || catLower.includes('sinh viên')) return 'Sinh viên';
   if (
-    noteLower.includes('phụng sự') ||
-    noteLower.includes('tổ trưởng') ||
-    noteLower.includes('trưởng ban')
+    catLower.includes('tn đi làm') ||
+    catLower.includes('thanh niên') ||
+    catLower.includes('gia đình trẻ') ||
+    catLower === 'tn' ||
+    catLower === 'gđt'
   ) {
-    return 'Anh chị em phụng sự';
-  }
-  if (/^SV[1-6]$/i.test(cat)) return 'Sinh viên';
-  if (cat === 'TN đi làm' || cat === 'Gia đình trẻ' || cat === 'Trung lão') {
     return 'Thanh niên';
   }
   return 'Sinh viên';
@@ -261,29 +276,23 @@ const QUARTER_BY_MONTH: QuarterCode[] = [
   'Q4', 'Q4', 'Q4',
 ];
 
-export interface DiemDanhSyncPayload {
-  members: Member[];
-  metrics: AttendanceMetric[];
-  careRecords: StudentCareRecord[];
-  weekLabel: string;
-  activities: MinistryEvent[];
+export interface DiemDanhSyncPayload extends AttendanceSourcePayload {
   syncedWorkspaces: DiemDanhWorkspaceId[];
   syncedAt: string;
 }
 
 async function fetchSingleWorkspaceData(wsId: DiemDanhWorkspaceId) {
-  const [membersSnap, attendanceSnap, followUpsSnap, activitiesSnap] = await Promise.all([
+  const [membersSnap, attendanceSnap, followUpsSnap] = await Promise.all([
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'members')),
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'attendance')),
     getDocs(collection(firestoreDb, 'workspaces', wsId, 'followUps')).catch(() => null),
-    getDocs(collection(firestoreDb, 'workspaces', wsId, 'activities')).catch(() => null),
   ]);
 
   return {
     wsId,
     rawMembers: membersSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<RawDiemDanhMember, 'id'>) }))
-      .filter((m) => !isAuxiliaryMember(m)),
+      .filter(isTargetAgeGroup),
     rawWeeks: attendanceSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<RawAttendanceWeekDoc, 'id'>) }))
       .sort((a, b) => (a.weekKey || a.id).localeCompare(b.weekKey || b.id)),
@@ -291,12 +300,6 @@ async function fetchSingleWorkspaceData(wsId: DiemDanhWorkspaceId) {
       ? followUpsSnap.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<RawFollowUpDoc, 'id'>),
-        }))
-      : [],
-    rawActivities: activitiesSnap
-      ? activitiesSnap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<RawActivityDoc, 'id'>),
         }))
       : [],
   };
@@ -351,12 +354,11 @@ export async function syncFromDiemDanhFirestore(
     throw firstRejected?.reason || new Error('PERMISSION_DENIED');
   }
 
-  const isMulti = targetWorkspaces.length > 1;
-  const allMembers: Member[] = [];
+  const allMembers: AttendanceSourceMember[] = [];
+  const allAttendanceRecords: AttendanceSessionRecord[] = [];
   const allCareRecords: StudentCareRecord[] = [];
-  const allActivities: MinistryEvent[] = [];
 
-  // Monthly accumulators summed across all loaded workspaces (TNSV <= 35 only), keyed by YYYY-MM
+  // Monthly accumulators summed across all loaded workspaces (3 target groups only), keyed by YYYY-MM
   const monthStats = new Map<
     string,
     {
@@ -378,52 +380,58 @@ export async function syncFromDiemDanhFirestore(
 
   let latestWeekLabel = '';
 
-  loadedWorkspaces.forEach(({ wsId, rawMembers, rawWeeks, rawFollowUps, rawActivities }) => {
+  loadedWorkspaces.forEach(({ wsId, rawMembers, rawWeeks, rawFollowUps }) => {
     const wsLabel = WORKSPACE_LABELS[wsId];
+    const targetIdSet = new Set(rawMembers.map((m) => m.id));
 
-    // Precompute each member's latest attended week
-    const memberLastWeekMap = new Map<string, string>();
-    rawWeeks.forEach((wk) => {
-      const wkLabel = formatWeekDisplay(wk.weekKey || wk.id);
-      if (!wkLabel || !wk.records) return;
-      Object.entries(wk.records).forEach(([memberId, mask]) => {
-        if (mask && mask > 0) {
-          memberLastWeekMap.set(memberId, wkLabel);
-        }
-      });
-    });
-
-    // 1. Map Members
+    // 1. Extract ONLY allowed personal fields (id, fullName, age/birthYear, contact, group=Phòng/Nhóm)
+    // Never extract cellGroup/Tổ or activities
+    const memberUniqueIdMap = new Map<string, string>();
     rawMembers.forEach((m) => {
-      const uniqueId = `${wsId}_${m.id}`;
-      const baseGroup = m.group || 'Chưa phân tổ';
+      const birthYear = extractBirthYear(m);
+      const age = extractAge(m, birthYear);
+      const fullName = (m.fullName || '').trim();
+      const contact = (m.phone || '').trim();
+      const uniqueId = m.id
+        ? `${wsId}_${m.id}`
+        : `${wsId}_${normalizeCompositeKey(fullName, contact)}`;
+      memberUniqueIdMap.set(m.id, uniqueId);
+
       allMembers.push({
         id: uniqueId,
-        fullName: m.fullName || '(Chưa rõ tên)',
-        phone: m.phone || '',
-        category: mapMemberCategory(m),
-        group: isMulti ? `${wsLabel} • ${baseGroup}` : baseGroup,
-        role: m.category || 'Thành viên',
-        status: mapMemberStatus(m),
-        schoolOrJob: m.inStudentDorm
-          ? `${m.category || 'Sinh viên'} • Nhà Sinh Viên`
-          : `${m.category || ''}${isMulti ? ` (${wsLabel})` : ''}`,
-        joinDate: toIsoDateString(m.createdAt),
-        birthYear: extractBirthYear(m),
-        note: m.note || '',
-        lastAttendanceWeek: memberLastWeekMap.get(m.id),
+        fullName: fullName || '(Chưa rõ tên)',
+        age,
+        birthYear,
+        contact,
+        group: wsLabel, // Strictly Phòng/Nhóm sinh hoạt, NEVER Tổ
+        defaultCategory: mapMemberCategory(m),
+        defaultStatus: mapMemberStatus(m),
       });
     });
 
-    // 2. Filter strictly TNSV <= 35 for Slide 2 analytics
-    const youthMembers = rawMembers.filter(isYouthTNSVUnder35);
-    const youthIdSet = new Set(youthMembers.map((m) => m.id));
-    const activeYouthCount = youthMembers.filter(
+    // 2. Extract Attendance Records (memberId + sessionId) and Monthly Metrics
+    const activeCount = rawMembers.filter(
       (m) => m.isActive !== false && m.membershipStatus !== 'left',
     ).length;
-    const newYouthCount = youthMembers.filter(
+    const newCount = rawMembers.filter(
       (m) => m.category === 'Mới' || m.membershipStatus === 'new_transfer',
     ).length;
+
+    rawWeeks.forEach((wk) => {
+      const sessionId = wk.weekKey || wk.id;
+      const recs = wk.records || {};
+      Object.entries(recs).forEach(([rawMemberId, mask]) => {
+        if (!targetIdSet.has(rawMemberId)) return;
+        const memberId = memberUniqueIdMap.get(rawMemberId) || `${wsId}_${rawMemberId}`;
+        allAttendanceRecords.push({
+          key: `${memberId}__${sessionId}`,
+          memberId,
+          sessionId,
+          present: Boolean(mask && mask > 0),
+          mask: mask || 0,
+        });
+      });
+    });
 
     const byYearMonth = new Map<string, { year: number; month: number; weeks: RawAttendanceWeekDoc[] }>();
     rawWeeks.forEach((w) => {
@@ -453,7 +461,7 @@ export async function syncFromDiemDanhFirestore(
       weeks.forEach((wk) => {
         const recs = wk.records || {};
         Object.entries(recs).forEach(([memberId, mask]) => {
-          if (!youthIdSet.has(memberId) || !mask || mask <= 0) return;
+          if (!targetIdSet.has(memberId) || !mask || mask <= 0) return;
           sumAny += 1;
           if (mask & 1) sumPrayer += 1;
           if (mask & 2) sumGospel += 1;
@@ -483,9 +491,9 @@ export async function syncFromDiemDanhFirestore(
       };
 
       curr.weekCount = Math.max(curr.weekCount, weeks.length);
-      curr.totalRegistered += activeYouthCount;
+      curr.totalRegistered += activeCount;
       curr.avgAttendance += Math.round(sumAny / wkCount);
-      curr.newStudents += newYouthCount;
+      curr.newStudents += newCount;
       curr.banChua += Math.round(sumLords / wkCount);
       curr.cauNguyen += Math.round(sumPrayer / wkCount);
       curr.tuGia += Math.round(sumHome / wkCount);
@@ -508,10 +516,10 @@ export async function syncFromDiemDanhFirestore(
     });
 
     const memberNameToId = new Map(
-      rawMembers.map((m) => [(m.fullName || '').trim().toLowerCase(), `${wsId}_${m.id}`]),
+      rawMembers.map((m) => [(m.fullName || '').trim().toLowerCase(), memberUniqueIdMap.get(m.id) || `${wsId}_${m.id}`]),
     );
 
-    youthMembers.forEach((m) => {
+    rawMembers.forEach((m) => {
       const mask = latestMaskMap[m.id] || 0;
       const fu = followUpByMember.get(m.id);
       const assigneeId = fu?.assignee
@@ -524,9 +532,10 @@ export async function syncFromDiemDanhFirestore(
           ? 'Đang theo dõi'
           : 'Chưa được chăm sóc';
 
+      const memberId = memberUniqueIdMap.get(m.id) || `${wsId}_${m.id}`;
       allCareRecords.push({
         id: `care-${wsId}-${m.id}`,
-        studentId: `${wsId}_${m.id}`,
+        studentId: memberId,
         caretakerId: assigneeId,
         careStatus,
         lastCareDate: toIsoDateString(fu?.updatedAt) || undefined,
@@ -540,25 +549,7 @@ export async function syncFromDiemDanhFirestore(
           nghienCuuSuSong: Boolean(mask & 64),
         },
         rewardClaimed: false,
-        note: fu?.note || m.note || '',
-      });
-    });
-
-    // 4. Map Activities
-    rawActivities.forEach((a) => {
-      allActivities.push({
-        id: `${wsId}_${a.id}`,
-        title: isMulti ? `[${wsLabel}] ${a.title || 'Hoạt động'}` : a.title || 'Hoạt động',
-        frequency: 'Tháng',
-        quarter: 'Quý IV',
-        month: 12,
-        dateRange: toIsoDateString(a.date),
-        location: a.location || '',
-        leadPerson: '',
-        expectedParticipants: 0,
-        status: 'Kế hoạch',
-        description: a.description || '',
-        objectives: [],
+        note: fu?.note || '',
       });
     });
   });
@@ -595,10 +586,10 @@ export async function syncFromDiemDanhFirestore(
 
   return {
     members: allMembers,
+    attendanceRecords: allAttendanceRecords,
     metrics,
     careRecords: allCareRecords,
     weekLabel: formatWeekDisplay(latestWeekLabel) || 'Tuần hiện tại',
-    activities: allActivities,
     syncedWorkspaces: loadedWorkspaces.map((w) => w.wsId),
     syncedAt: new Date().toLocaleTimeString('vi-VN'),
   };
