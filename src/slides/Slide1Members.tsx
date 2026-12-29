@@ -202,7 +202,7 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       render: (name: string, record) => (
         <Space>
           <Avatar
-            size={34}
+            size={32}
             style={{
               backgroundColor:
                 record.status === 'Mới'
@@ -211,24 +211,12 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
                   ? '#f59e0b'
                   : '#10b981',
               fontWeight: 700,
+              flexShrink: 0,
             }}
           >
             {(name || 'T').split(' ').slice(-1)[0]?.[0] || 'T'}
           </Avatar>
-          <div>
-            <Space size={6} wrap>
-              <span style={{ fontWeight: 600 }}>{name}</span>
-              <Tag
-                color={isManualMember(record) ? 'gold' : 'blue'}
-                style={{ borderRadius: 999, fontSize: 10.5, lineHeight: '16px', margin: 0 }}
-              >
-                {isManualMember(record) ? 'Thủ công' : 'Điểm danh'}
-              </Tag>
-            </Space>
-            <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-              {record.schoolOrJob}
-            </Text>
-          </div>
+          <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{name}</span>
         </Space>
       ),
     },
