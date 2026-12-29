@@ -22,24 +22,37 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: 12,
-        marginBottom: 12,
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 10,
       }}
     >
-      <div>
-        <Space size={8} align="center" style={{ marginBottom: 4 }}>
+      <div style={{ minWidth: 0 }}>
+        <Space size={8} align="center" wrap>
+          <Title
+            level={isPresentation ? 2 : 4}
+            style={{
+              margin: 0,
+              fontWeight: 800,
+              fontSize: isPresentation ? 24 : 18,
+              letterSpacing: '-0.015em',
+              lineHeight: 1.25,
+            }}
+          >
+            {slide.title}
+          </Title>
           <Tag
             color="blue"
             style={{
               borderRadius: 999,
               fontWeight: 600,
-              fontSize: 12.5,
-              paddingInline: 10,
+              fontSize: 11,
+              lineHeight: '18px',
+              paddingInline: 8,
               margin: 0,
             }}
           >
-            Slide {slide.index} / {SLIDE_DEFINITIONS.length}
+            {slide.index}/{SLIDE_DEFINITIONS.length}
           </Tag>
           {isPresentation && (
             <Tag
@@ -47,31 +60,27 @@ export const SlideHeader: React.FC<SlideHeaderProps> = ({
               style={{
                 borderRadius: 999,
                 fontWeight: 600,
-                fontSize: 12.5,
+                fontSize: 11,
+                lineHeight: '18px',
                 margin: 0,
               }}
             >
-              Chế độ trình chiếu
+              Trình chiếu
             </Tag>
           )}
         </Space>
-        <Title
-          level={isPresentation ? 2 : 3}
-          style={{
-            margin: 0,
-            fontWeight: 800,
-            fontSize: isPresentation ? 25 : 22,
-            letterSpacing: '-0.015em',
-          }}
-        >
-          {slide.title}
-        </Title>
-        <Text type="secondary" style={{ fontSize: 14 }}>
-          {slide.subtitle}
-        </Text>
+        {slide.subtitle && (
+          <Text type="secondary" style={{ fontSize: 12.5, display: 'block', marginTop: 1 }}>
+            {slide.subtitle}
+          </Text>
+        )}
       </div>
 
-      {extra && <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{extra}</div>}
+      {extra && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {extra}
+        </div>
+      )}
     </div>
   );
 };

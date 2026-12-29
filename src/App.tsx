@@ -22,6 +22,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   CalendarDays,
+  ChevronDown,
   CloudUpload,
   FileSpreadsheet,
   FileText,
@@ -44,6 +45,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { TnsvLogo } from './components/TnsvLogo';
+import { UnderlineTabBar } from './components/UnderlineTabBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MeetingMinutesView } from './components/MeetingMinutesView';
 import { AgeGroupServantsPanel } from './components/AgeGroupServantsPanel';
@@ -641,55 +643,32 @@ const AppContent: React.FC<{
       case 0:
         return (
           <div>
-            <div
-              style={{
-                marginBottom: 12,
-                padding: '8px 12px',
-                borderRadius: 20,
-                background: 'var(--surface-bg)',
-                boxShadow: 'var(--shadow-card)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <Space wrap size={8}>
-                <Button
-                  size="middle"
-                  type={slide1SubTab === 'members' ? 'primary' : 'text'}
-                  icon={<Users size={15} />}
-                  onClick={() => setSlide1SubTab('members')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Danh sách ({data.members.length})
-                </Button>
-                <Button
-                  size="middle"
-                  type={slide1SubTab === 'servants' ? 'primary' : 'text'}
-                  icon={<ShieldCheck size={15} />}
-                  onClick={() => setSlide1SubTab('servants')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Người phụng sự lứa tuổi ({(data.ageGroupServants || []).length})
-                </Button>
-                <Button
-                  size="middle"
-                  type={slide1SubTab === 'care' ? 'primary' : 'text'}
-                  icon={<HeartHandshake size={15} />}
-                  onClick={() => setSlide1SubTab('care')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Chăm sóc tuần ({data.careRecords.length})
-                </Button>
-              </Space>
-              {!isMobile && (
-                <Text type="secondary" style={{ fontSize: 13 }}>
-                  Chỉ đồng bộ 3 nhóm: Thanh niên • Sinh viên • Gia đình trẻ (không ghi đè)
-                </Text>
-              )}
-            </div>
+            <UnderlineTabBar
+              stickyTop={isPresentation ? 0 : 52}
+              activeKey={slide1SubTab}
+              onChange={(key) => setSlide1SubTab(key as 'members' | 'servants' | 'care')}
+              infoTooltip="Chỉ đồng bộ 3 nhóm: Thanh niên • Sinh viên • Gia đình trẻ (không ghi đè dữ liệu cục bộ)"
+              items={[
+                {
+                  key: 'members',
+                  label: 'Danh sách',
+                  count: data.members.length,
+                  icon: <Users size={14} />,
+                },
+                {
+                  key: 'servants',
+                  label: 'Người phụng sự lứa tuổi',
+                  count: (data.ageGroupServants || []).length,
+                  icon: <ShieldCheck size={14} />,
+                },
+                {
+                  key: 'care',
+                  label: 'Chăm sóc tuần',
+                  count: data.careRecords.length,
+                  icon: <HeartHandshake size={14} />,
+                },
+              ]}
+            />
             {slide1SubTab === 'members' ? (
               <Slide1Members
                 members={data.members}
@@ -770,46 +749,26 @@ const AppContent: React.FC<{
       case 2:
         return (
           <div>
-            <div
-              style={{
-                marginBottom: 12,
-                padding: '8px 12px',
-                borderRadius: 20,
-                background: 'var(--surface-bg)',
-                boxShadow: 'var(--shadow-card)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-              }}
-            >
-              <Space wrap size={8}>
-                <Button
-                  size="middle"
-                  type={slide3SubTab === 'events' ? 'primary' : 'text'}
-                  icon={<CalendarDays size={15} />}
-                  onClick={() => setSlide3SubTab('events')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Hoạt động & Phối hợp ({data.events.length})
-                </Button>
-                <Button
-                  size="middle"
-                  type={slide3SubTab === 'minutes' ? 'primary' : 'text'}
-                  icon={<FileText size={15} />}
-                  onClick={() => setSlide3SubTab('minutes')}
-                  style={{ fontWeight: 600 }}
-                >
-                  Biên bản họp ({(data.meetingMinutes || []).length})
-                </Button>
-              </Space>
-              {!isMobile && (
-                <Text type="secondary" style={{ fontSize: 13 }}>
-                  Bấm vào từng sự kiện hoặc biên bản để mở chi tiết
-                </Text>
-              )}
-            </div>
+            <UnderlineTabBar
+              stickyTop={isPresentation ? 0 : 52}
+              activeKey={slide3SubTab}
+              onChange={(key) => setSlide3SubTab(key as 'events' | 'minutes')}
+              infoTooltip="Bấm vào từng sự kiện hoặc biên bản để mở chi tiết"
+              items={[
+                {
+                  key: 'events',
+                  label: 'Hoạt động & Phối hợp',
+                  count: data.events.length,
+                  icon: <CalendarDays size={14} />,
+                },
+                {
+                  key: 'minutes',
+                  label: 'Biên bản họp',
+                  count: (data.meetingMinutes || []).length,
+                  icon: <FileText size={14} />,
+                },
+              ]}
+            />
             {slide3SubTab === 'events' ? (
               <Slide3Events
                 events={data.events}
@@ -962,7 +921,7 @@ const AppContent: React.FC<{
             collapsible
             collapsed={siderCollapsed}
             onCollapse={setSiderCollapsed}
-            width={240}
+            width={264}
             theme={isDark ? 'dark' : 'light'}
             style={{
               borderRight: '1px solid var(--border-subtle)',
@@ -1132,34 +1091,35 @@ const AppContent: React.FC<{
             style={{
               background: 'var(--surface-bg)',
               borderBottom: '1px solid var(--border-subtle)',
-              padding: isMobile ? '0 12px' : '0 20px',
-              height: 58,
-              lineHeight: '58px',
+              padding: isMobile ? '0 10px' : '0 16px',
+              height: 52,
+              lineHeight: '52px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
+              gap: 8,
               position: 'sticky',
               top: 0,
               zIndex: 800,
             }}
           >
-            <Space size={10} style={{ overflow: 'hidden' }}>
+            <Space size={8} style={{ overflow: 'hidden' }}>
               {isMobile && (
                 <>
                   <Button
                     type="text"
-                    icon={<MenuIcon size={20} />}
+                    size="small"
+                    icon={<MenuIcon size={18} />}
                     onClick={() => setMobileDrawerOpen(true)}
                   />
-                  <TnsvLogo size={28} />
+                  <TnsvLogo size={26} />
                 </>
               )}
-              <div style={{ lineHeight: 1.25, overflow: 'hidden' }}>
+              <div style={{ lineHeight: 1.2, overflow: 'hidden' }}>
                 <div
                   style={{
                     fontWeight: 700,
-                    fontSize: isMobile ? 13.5 : 15,
+                    fontSize: isMobile ? 13 : 14.5,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -1168,18 +1128,19 @@ const AppContent: React.FC<{
                   {data.metadata.reportTitle}
                 </div>
                 {!isMobile && (
-                  <Text type="secondary" style={{ fontSize: 12 }}>
+                  <Text type="secondary" style={{ fontSize: 11.5 }}>
                     {data.metadata.churchName} • Năm {data.metadata.fiscalYear}
                   </Text>
                 )}
               </div>
             </Space>
 
-            <Space size={8}>
+            <Space size={6}>
               <Tooltip title={isDark ? 'Chuyển giao diện Sáng' : 'Chuyển giao diện Tối'}>
                 <Button
                   shape="circle"
-                  icon={isDark ? <Sun size={16} /> : <Moon size={16} />}
+                  size="small"
+                  icon={isDark ? <Sun size={14} /> : <Moon size={14} />}
                   onClick={onToggleTheme}
                 />
               </Tooltip>
@@ -1187,7 +1148,8 @@ const AppContent: React.FC<{
               {!isMobile ? (
                 <>
                   <Button
-                    icon={<RefreshCw size={15} className={syncingMetrics ? 'animate-spin' : ''} />}
+                    size="small"
+                    icon={<RefreshCw size={14} className={syncingMetrics ? 'animate-spin' : ''} />}
                     loading={syncingMetrics}
                     onClick={() =>
                       firebaseUser && !firebaseUser.isAnonymous
@@ -1196,23 +1158,41 @@ const AppContent: React.FC<{
                     }
                   >
                     {firebaseUser && !firebaseUser.isAnonymous
-                      ? 'Đồng bộ dữ liệu'
+                      ? 'Đồng bộ'
                       : 'Đăng nhập & Đồng bộ'}
                   </Button>
-                  {permissions.canUseQuickEntry && (
-                    <Button
-                      icon={<TableProperties size={16} />}
-                      onClick={() => setQuickEntryOpen(true)}
-                    >
-                      Nhập liệu nhanh
+                  <Dropdown
+                    menu={{
+                      items: [
+                        ...(permissions.canUseQuickEntry
+                          ? [
+                              {
+                                key: 'quick-entry',
+                                icon: <TableProperties size={15} />,
+                                label: 'Nhập liệu nhanh (Bảng Excel)',
+                                onClick: () => setQuickEntryOpen(true),
+                              },
+                            ]
+                          : []),
+                        {
+                          key: 'excel',
+                          icon: <FileSpreadsheet size={15} />,
+                          label: 'Xuất Excel (.xlsx)',
+                          onClick: handleExportExcel,
+                        },
+                        {
+                          key: 'pdf',
+                          icon: <Printer size={15} />,
+                          label: 'Xuất PDF (A4 Ngang)',
+                          onClick: handlePrintPDF,
+                        },
+                      ],
+                    }}
+                  >
+                    <Button size="small" icon={<FileSpreadsheet size={14} />}>
+                      Xuất & Nhập <ChevronDown size={13} style={{ marginLeft: 2 }} />
                     </Button>
-                  )}
-                  <Button icon={<FileSpreadsheet size={16} />} onClick={handleExportExcel}>
-                    Xuất Excel
-                  </Button>
-                  <Button icon={<Printer size={16} />} onClick={handlePrintPDF}>
-                    Xuất PDF
-                  </Button>
+                  </Dropdown>
                 </>
               ) : (
                 <Dropdown
@@ -1275,13 +1255,14 @@ const AppContent: React.FC<{
                     ],
                   }}
                 >
-                  <Button icon={<MoreVertical size={16} />} />
+                  <Button size="small" icon={<MoreVertical size={15} />} />
                 </Dropdown>
               )}
 
               <Button
                 type="primary"
-                icon={<Presentation size={16} />}
+                size="small"
+                icon={<Presentation size={14} />}
                 onClick={enterPresentation}
                 style={{ fontWeight: 600 }}
               >
@@ -1293,7 +1274,7 @@ const AppContent: React.FC<{
           {/* Main Content Area */}
           <Content
             style={{
-              padding: isMobile ? '12px 10px 84px' : '14px 20px 24px',
+              padding: isMobile ? '8px 10px 84px' : '10px 18px 24px',
               width: '100%',
             }}
           >

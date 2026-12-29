@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   Avatar,
-  Badge,
   Button,
   Card,
   Col,
@@ -16,7 +15,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Typography,
 } from 'antd';
@@ -353,30 +351,18 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
       : []),
   ];
 
-  const tabItems = [
+  const compactFilterItems = [
     {
-      key: 'ALL',
-      label: (
-        <Space size={6}>
-          <Users size={14} />
-          <span>Tất cả</span>
-          <Badge count={categoryCounts.ALL} color="#2563eb" showZero />
-        </Space>
-      ),
+      key: 'ALL' as const,
+      label: 'Tất cả',
+      count: categoryCounts.ALL,
+      icon: <Users size={13} />,
     },
     ...MEMBER_CATEGORIES.map((cat) => ({
       key: cat,
-      label: (
-        <Space size={6}>
-          {CATEGORY_ICON_MAP[cat]}
-          <span>{cat}</span>
-          <Badge
-            count={categoryCounts[cat]}
-            color={categoryTab === cat ? '#2563eb' : '#64748b'}
-            showZero
-          />
-        </Space>
-      ),
+      label: cat,
+      count: categoryCounts[cat],
+      icon: CATEGORY_ICON_MAP[cat],
     })),
   ];
 
@@ -386,28 +372,24 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         slide={SLIDE_DEFINITIONS[0]}
         isPresentation={isPresentation}
         extra={
-          <Space wrap>
-            <Badge
-              count={members.length}
-              overflowCount={999}
-              color="#2563eb"
-              style={{ fontWeight: 700 }}
+          <Space size={8} wrap>
+            <Tag
+              icon={<Users size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />}
+              color="blue"
+              style={{
+                borderRadius: 999,
+                padding: '3px 12px',
+                fontWeight: 600,
+                fontSize: 12.5,
+                margin: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
             >
-              <Tag
-                icon={<Users size={13} style={{ marginRight: 6, verticalAlign: 'middle' }} />}
-                color="blue"
-                style={{
-                  borderRadius: 999,
-                  padding: '4px 14px',
-                  fontWeight: 600,
-                  marginRight: 6,
-                }}
-              >
-                Tổng quân số
-              </Tag>
-            </Badge>
+              Tổng quân số: <span style={{ fontWeight: 800, marginLeft: 4 }}>{members.length}</span>
+            </Tag>
             {!isPresentation && (
-              <Button type="primary" icon={<Plus size={16} />} onClick={openAddModal}>
+              <Button type="primary" size="middle" icon={<Plus size={15} />} onClick={openAddModal}>
                 Thêm thành viên
               </Button>
             )}
@@ -415,18 +397,31 @@ export const Slide1Members: React.FC<Slide1MembersProps> = ({
         }
       />
 
-      {/* 4 Sub-lists Tabs */}
+      {/* Compact Inline Category Filter + Search Bar */}
       <Card
         className="ministry-card"
-        styles={{ body: { padding: '6px 14px 14px' } }}
-        style={{ marginBottom: 16 }}
+        styles={{ body: { padding: '8px 12px 10px' } }}
+        style={{ marginBottom: 12 }}
       >
-        <Tabs
-          activeKey={categoryTab}
-          onChange={(k) => setCategoryTab(k as 'ALL' | MemberCategory)}
-          items={tabItems}
-          style={{ marginBottom: 8 }}
-        />
+        <div className="compact-filter-strip" role="tablist" aria-label="Phân loại danh sách">
+          {compactFilterItems.map((item) => {
+            const isActive = categoryTab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`compact-filter-chip ${isActive ? 'active' : ''}`}
+                onClick={() => setCategoryTab(item.key)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                <span className="compact-filter-chip-count">{item.count}</span>
+              </button>
+            );
+          })}
+        </div>
 
         <Row gutter={[10, 10]} align="middle">
           <Col xs={24} md={8}>

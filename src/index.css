@@ -77,31 +77,218 @@ body,
   border-radius: 28px !important;
 }
 
-/* M3 Expressive Tonal Pill Tabs (larger, intuitive, zero awkward underline gaps) */
+/* GitHub-style Underline Tabs for Ant Design Tabs */
 .ant-tabs .ant-tabs-nav {
   margin-bottom: 10px !important;
 }
 
 .ant-tabs .ant-tabs-nav::before {
-  border-bottom: none !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 .ant-tabs .ant-tabs-tab {
-  padding: 7px 14px !important;
-  border-radius: 999px !important;
-  font-size: 14.5px !important;
-  font-weight: 600 !important;
-  margin: 0 6px 4px 0 !important;
-  background: var(--surface-subtle);
-  transition: background 0.2s ease, color 0.2s ease !important;
+  padding: 8px 12px !important;
+  border-radius: 6px 6px 0 0 !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  margin: 0 4px 0 0 !important;
+  background: transparent !important;
+  color: var(--text-secondary) !important;
+  transition: background 0.16s ease, color 0.16s ease !important;
+}
+
+.ant-tabs .ant-tabs-tab:hover {
+  background: var(--surface-subtle) !important;
+  color: var(--text-primary) !important;
 }
 
 .ant-tabs .ant-tabs-tab-active {
-  background: var(--accent-soft) !important;
+  background: transparent !important;
+}
+
+.ant-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
 }
 
 .ant-tabs .ant-tabs-ink-bar {
-  display: none !important;
+  display: block !important;
+  height: 2px !important;
+  background: var(--accent-primary) !important;
+  border-radius: 2px !important;
+}
+
+/* Sticky GitHub-style Sub-Tab Bar */
+.gh-underline-bar {
+  position: sticky;
+  top: 52px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 40px;
+  margin: 0 0 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(243, 245, 250, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+[data-theme='dark'] .gh-underline-bar {
+  background: rgba(15, 20, 30, 0.88);
+}
+
+.gh-underline-scroll {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  height: 100%;
+  flex: 1;
+}
+
+.gh-underline-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.gh-underline-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.gh-underline-tab:hover {
+  color: var(--text-primary);
+  background: var(--surface-subtle);
+  border-radius: 6px 6px 0 0;
+}
+
+.gh-underline-tab.active {
+  color: var(--text-primary);
+  font-weight: 700;
+  border-bottom-color: var(--accent-primary);
+}
+
+.gh-underline-icon {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.85;
+}
+
+.gh-underline-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.gh-underline-tab.active .gh-underline-count {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+.gh-underline-extra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gh-underline-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.gh-underline-info-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+/* Compact inline filter chips for Slide 1 */
+.compact-filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.compact-filter-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.compact-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.compact-filter-chip:hover {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+}
+
+.compact-filter-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+
+.compact-filter-chip-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+}
+
+.compact-filter-chip.active .compact-filter-chip-count {
+  background: rgba(37, 99, 235, 0.18);
+  color: var(--accent-primary);
 }
 
 /* Larger, cleaner table typography */
