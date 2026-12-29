@@ -37,7 +37,7 @@ interface AgeGroupServantsPanelProps {
 }
 
 const AGE_GROUP_SCOPES = ['Thanh niên', 'Sinh viên', 'Gia đình trẻ', 'Tất cả 3 nhóm'];
-const ROOM_GROUPS = ['PN Tân Phú', 'PN 2', 'PN 3', 'Chung'];
+const ROOM_GROUPS = ['PN Tân Phú', 'PN Phú Thạnh', 'PN Tân Vĩnh Lộc', 'Chung'];
 
 export const AgeGroupServantsPanel: React.FC<AgeGroupServantsPanelProps> = ({
   servants,

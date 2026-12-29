@@ -49,15 +49,15 @@ export const ALL_WORKSPACE_IDS: DiemDanhWorkspaceId[] = ['tan-phu', 'pn-2', 'pn-
 
 export const WORKSPACE_LABELS: Record<DiemDanhWorkspaceId, string> = {
   'tan-phu': 'PN Tân Phú',
-  'pn-2': 'PN 2',
-  'pn-3': 'PN 3',
+  'pn-2': 'PN Phú Thạnh',
+  'pn-3': 'PN Tân Vĩnh Lộc',
 };
 
 export const DIEM_DANH_WORKSPACES: Array<{ id: DiemDanhWorkspaceFilter; label: string }> = [
   { id: 'all', label: 'Tất cả 3 Phòng Nhóm' },
   { id: 'tan-phu', label: 'Phòng Nhóm Tân Phú' },
-  { id: 'pn-2', label: 'Phòng Nhóm 2' },
-  { id: 'pn-3', label: 'Phòng Nhóm 3' },
+  { id: 'pn-2', label: 'Phòng Nhóm Phú Thạnh' },
+  { id: 'pn-3', label: 'Phòng Nhóm Tân Vĩnh Lộc' },
 ];
 
 const app =
